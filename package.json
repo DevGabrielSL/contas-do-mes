@@ -1,0 +1,45 @@
+{
+  "name": "contas-do-mes",
+  "productName": "Contas do Mês",
+  "version": "1.4.0",
+  "description": "Controle mensal de contas pagas",
+  "main": "main.js",
+  "author": "Gabriel",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "br.pessoal.contasdomes",
+    "productName": "Contas do Mês",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "docs/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Contas do Mês",
+      "artifactName": "Contas-do-Mes-Setup-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  }
+}

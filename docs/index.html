@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:">
+  <meta name="theme-color" content="#0e1014">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Contas">
+  <title>Contas do Mês</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon-192.png" alt="">
+        <span>Contas</span>
+      </div>
+      <button class="sync-pill" id="syncStatus" title="Sincronização">não sincronizado</button>
+      <div class="menu-wrap">
+        <button class="icon-btn" id="menuBtn" aria-label="Mais opções" aria-haspopup="true">
+          <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+        </button>
+        <div class="menu" id="menu" hidden>
+          <button id="syncBtn"><svg viewBox="0 0 24 24"><path d="M20 15.5A4.5 4.5 0 0 0 17.5 7a6 6 0 0 0-11.4 2A4 4 0 0 0 6.5 17h11"/></svg>Sincronização</button>
+          <button id="exportBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Exportar backup</button>
+          <button id="importBtn"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></svg>Importar backup</button>
+          <button id="folderBtn"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Abrir pasta dos dados</button>
+        </div>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </div>
+    </header>
+
+    <nav class="month-nav">
+      <button class="icon-btn" id="prev" aria-label="Mês anterior">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="month">
+        <h1 id="monthTitle">—</h1>
+        <button class="today" id="today">voltar para hoje</button>
+      </div>
+      <button class="icon-btn" id="next" aria-label="Próximo mês">
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </nav>
+
+    <section class="hero">
+      <div class="hero-top">
+        <div>
+          <span class="eyebrow">Falta pagar</span>
+          <strong class="big" id="sLeft">—</strong>
+          <span class="hero-sub" id="progressLabel"></span>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 72 72">
+            <circle class="ring-bg" cx="36" cy="36" r="30"/>
+            <circle class="ring-fg" id="ringFg" cx="36" cy="36" r="30"/>
+          </svg>
+          <span id="ringPct">0%</span>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div><span>Total do mês</span><strong id="sTotal">—</strong></div>
+        <div><span>Já pago</span><strong class="ok" id="sPaid">—</strong></div>
+        <div><span>Receita</span><strong id="sIncome">—</strong></div>
+        <div><span>Sobra prevista</span><strong id="sBalance">—</strong></div>
+      </div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" data-filter="all" class="active">Todas <b id="cAll"></b></button>
+      <button role="tab" data-filter="open">A pagar <b id="cOpen"></b></button>
+      <button role="tab" data-filter="paid">Pagas <b id="cPaid"></b></button>
+    </div>
+
+    <main id="list"></main>
+  </div>
+
+  <button class="fab" id="addBtn" aria-label="Nova conta">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    <span>Nova conta</span>
+  </button>
+
+  <dialog id="dlg" class="sheet">
+    <form method="dialog" id="dlgForm">
+      <div class="grabber"></div>
+      <h2 id="dlgTitle">Conta</h2>
+      <label>Nome <input id="fName" required></label>
+      <label>Grupo
+        <select id="fCat"></select>
+      </label>
+      <label id="fAmountWrap">Valor (R$) <input id="fAmount" inputmode="decimal" placeholder="em branco = a conferir"></label>
+      <label class="check-line" id="fDefaultWrap"><input type="checkbox" id="fDefault"> Usar este valor também nos próximos meses</label>
+      <div class="items-box" id="itemsBox">
+        <div class="items-head">
+          <span>Itens <small>somam no valor da conta e seguem para os próximos meses</small></span>
+          <strong id="itemsTotal"></strong>
+        </div>
+        <div id="itemsList"></div>
+        <button type="button" class="add-item" id="addItem">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Adicionar item
+        </button>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="btn danger" id="dlgRemove">Remover</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="dlgCancel">Cancelar</button>
+        <button type="submit" class="btn primary" id="dlgSave">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="syncDlg" class="sheet">
+    <form id="syncForm">
+      <div class="grabber"></div>
+      <h2>Sincronização</h2>
+      <p class="hint" id="syncInfo"></p>
+      <details id="syncHelp">
+        <summary>Como conectar (uma vez em cada aparelho)</summary>
+        <ol class="hint">
+          <li>No GitHub, crie um token em
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens</a>.</li>
+          <li><b>Repository access:</b> Only select repositories → o seu repositório <b>privado</b> de dados (ex.: contas-dados).</li>
+          <li><b>Permissions → Repository → Contents:</b> Read and write.</li>
+          <li>Em <b>Expiration</b>, escolha o prazo mais longo que quiser.</li>
+          <li>Gere o token, copie e cole abaixo. No outro aparelho, cole o mesmo token (ou crie outro igual).</li>
+        </ol>
+      </details>
+      <label>Usuário do GitHub <input id="sOwner" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Repositório dos dados <input id="sRepo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Token <input id="sToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+      <div class="dlg-actions">
+        <button type="button" class="btn danger" id="syncDisconnect">Desconectar</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="syncCancel">Fechar</button>
+        <button type="submit" class="btn primary" id="syncConnect">Conectar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="merge.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
