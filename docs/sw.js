@@ -1,7 +1,7 @@
 // Guarda os arquivos do app para abrir sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo.
-const CACHE = 'contas-v5';
-const FILES = ['./', 'index.html', 'styles.css', 'merge.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'contas-v6';
+const FILES = ['./', 'index.html', 'styles.css', 'theme.js', 'merge.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

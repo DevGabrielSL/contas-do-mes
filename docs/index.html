@@ -13,6 +13,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
+  <script src="theme.js"></script>
 </head>
 <body>
   <div class="app">
@@ -27,10 +28,15 @@
           <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
         </button>
         <div class="menu" id="menu" hidden>
+          <button id="sumMenuBtn"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumo do ano</button>
+          <button id="sortBtn"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg><span id="sortLabel">Ordem: vencimento</span></button>
+          <button id="reorderBtn"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Reordenar contas</button>
+          <button id="themeBtn"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span id="themeLabel">Tema: automático</span></button>
+          <hr>
           <button id="syncBtn"><svg viewBox="0 0 24 24"><path d="M20 15.5A4.5 4.5 0 0 0 17.5 7a6 6 0 0 0-11.4 2A4 4 0 0 0 6.5 17h11"/></svg>Sincronização</button>
+          <button id="csvBtn"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg>Exportar planilha</button>
           <button id="exportBtn"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Exportar backup</button>
           <button id="importBtn"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></svg>Importar backup</button>
-          <button id="folderBtn"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Abrir pasta dos dados</button>
         </div>
         <input type="file" id="importFile" accept=".json,application/json" hidden>
       </div>
@@ -65,17 +71,23 @@
         </div>
       </div>
       <div class="hero-stats">
-        <div><span>Total do mês</span><strong id="sTotal">—</strong></div>
+        <div><span>Total do mês</span><strong id="sTotal">—</strong><small class="delta" id="sDelta"></small></div>
         <div><span>Já pago</span><strong class="ok" id="sPaid">—</strong></div>
         <div><span>Receita</span><strong id="sIncome">—</strong></div>
         <div><span>Sobra prevista</span><strong id="sBalance">—</strong></div>
       </div>
+      <button class="hero-link" id="sumBtn">Ver resumo do ano <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     </section>
 
     <div class="tabs" role="tablist">
       <button role="tab" data-filter="all" class="active">Todas <b id="cAll"></b></button>
       <button role="tab" data-filter="open">A pagar <b id="cOpen"></b></button>
       <button role="tab" data-filter="paid">Pagas <b id="cPaid"></b></button>
+    </div>
+
+    <div class="reorder-bar" id="reorderBar" hidden>
+      <span>Arraste pelo <svg viewBox="0 0 24 24"><path d="M4 8h16M4 12h16M4 16h16"/></svg> para mudar a ordem</span>
+      <button class="btn primary" id="reorderDone">Concluir</button>
     </div>
 
     <main id="list"></main>
@@ -86,14 +98,22 @@
     <span>Nova conta</span>
   </button>
 
+  <div class="toast" id="toast" role="status" hidden>
+    <span id="toastMsg"></span>
+    <button id="toastUndo">Desfazer</button>
+  </div>
+
   <dialog id="dlg" class="sheet">
     <form method="dialog" id="dlgForm">
       <div class="grabber"></div>
       <h2 id="dlgTitle">Conta</h2>
       <label>Nome <input id="fName" required></label>
-      <label>Grupo
-        <select id="fCat"></select>
-      </label>
+      <div class="field-row">
+        <label class="grow">Grupo
+          <select id="fCat"></select>
+        </label>
+        <label class="due">Vence dia <input id="fDue" type="number" inputmode="numeric" min="1" max="31" placeholder="—"></label>
+      </div>
       <label id="fAmountWrap">Valor (R$) <input id="fAmount" inputmode="decimal" placeholder="em branco = a conferir"></label>
       <label class="check-line" id="fDefaultWrap"><input type="checkbox" id="fDefault"> Usar este valor também nos próximos meses</label>
       <div class="items-box" id="itemsBox">
@@ -105,6 +125,17 @@
         <button type="button" class="add-item" id="addItem">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Adicionar item
         </button>
+      </div>
+      <label class="check-line"><input type="checkbox" id="fInst"> Compra parcelada</label>
+      <div class="field-row" id="fInstWrap">
+        <label class="grow">Parcela deste mês <input id="fInstCur" type="number" inputmode="numeric" min="1" placeholder="1"></label>
+        <label class="grow">Total de parcelas <input id="fInstTotal" type="number" inputmode="numeric" min="1" placeholder="12"></label>
+      </div>
+      <div class="month-box">
+        <div class="month-box-title">Só em <span id="fMonthName"></span></div>
+        <label>Observação <input id="fNote" maxlength="80" placeholder="ex.: pago via Pix"></label>
+        <label>Valor pago, se diferente <input id="fPaidValue" inputmode="decimal" placeholder="ex.: com juros ou desconto">
+          <small>Ao preencher, a conta fica marcada como paga.</small></label>
       </div>
       <div class="dlg-actions">
         <button type="button" class="btn danger" id="dlgRemove">Remover</button>
@@ -141,6 +172,38 @@
         <button type="submit" class="btn primary" id="syncConnect">Conectar</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="sumDlg" class="sheet">
+    <div class="grabber"></div>
+    <div class="dlg-head">
+      <h2>Resumo</h2>
+      <button class="icon-btn" id="sumClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <h3 class="sec-title">Últimos 12 meses</h3>
+    <div class="legend">
+      <span><i class="sw paid"></i>Pago</span>
+      <span><i class="sw open"></i>A pagar</span>
+    </div>
+    <div class="chart" id="sumChart"></div>
+    <p class="chart-readout" id="sumReadout"></p>
+    <table class="sum-table" id="sumTable"></table>
+    <h3 class="sec-title" id="groupTitle">Por grupo</h3>
+    <div id="groupBars"></div>
+  </dialog>
+
+  <dialog id="csvDlg" class="sheet">
+    <div class="grabber"></div>
+    <h2>Exportar planilha</h2>
+    <p class="hint">Gera um arquivo que abre no Excel ou no Google Planilhas.</p>
+    <div class="choice-list">
+      <button class="choice" id="csvMonth"><strong id="csvMonthLabel">Este mês</strong><small>Só as contas do mês aberto na tela</small></button>
+      <button class="choice" id="csvYear"><strong id="csvYearLabel">Ano inteiro</strong><small>Janeiro a dezembro, uma linha por conta e mês</small></button>
+    </div>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="csvCancel">Fechar</button>
+    </div>
   </dialog>
 
   <script src="merge.js"></script>
