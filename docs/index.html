@@ -118,7 +118,7 @@
       <label class="check-line" id="fDefaultWrap"><input type="checkbox" id="fDefault"> Usar este valor também nos próximos meses</label>
       <div class="items-box" id="itemsBox">
         <div class="items-head">
-          <span>Itens <small>somam no valor da conta e seguem para os próximos meses</small></span>
+          <span>Itens <small>somam no valor da conta e se repetem por padrão</small></span>
           <strong id="itemsTotal"></strong>
         </div>
         <div id="itemsList"></div>
@@ -126,6 +126,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Adicionar item
         </button>
       </div>
+      <label class="check-line"><input type="checkbox" id="fOnce"><span id="onceLabel"></span></label>
       <label class="check-line"><input type="checkbox" id="fInst"> Compra parcelada</label>
       <div class="field-row" id="fInstWrap">
         <label class="grow">Parcela deste mês <input id="fInstCur" type="number" inputmode="numeric" min="1" placeholder="1"></label>

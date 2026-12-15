@@ -499,13 +499,22 @@ window.ContasTheme.mq.addEventListener?.('change', () => { if (prefs.theme === '
 let editingId = null;
 const fmtInput = (v) => (v == null ? '' : v.toFixed(2).replace('.', ','));
 
+// Uma conta ou item anterior mantém o histórico ao encerrar neste mês.
+const periodLabel = (record) => record?.start < cur ? 'Até este mês' : 'Só neste mês';
+function updateEnd(record, checked) {
+  if (checked) record.end = cur;
+  else if (record.end === cur) record.end = null;
+}
+
 function addItemRow(it = null, value = null) {
   const row = document.createElement('div');
   row.className = 'item-row';
   if (it) row.dataset.id = it.id;
   row.innerHTML = `<input class="i-name" placeholder="Item" aria-label="Nome do item">
     <input class="i-val" inputmode="decimal" placeholder="0,00" aria-label="Valor do item">
-    <button type="button" class="i-del" aria-label="Remover item"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+    <button type="button" class="i-del" aria-label="Remover item"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <label class="check-line"><input type="checkbox" class="i-once"> ${periodLabel(it)}</label>`;
+  row.querySelector('.i-once').checked = it?.end === cur;
   row.querySelector('.i-name').value = it?.name ?? '';
   row.querySelector('.i-val').value = fmtInput(value);
   row.querySelector('.i-del').addEventListener('click', () => { row.remove(); updateItemsUI(); });
@@ -517,6 +526,7 @@ function addItemRow(it = null, value = null) {
 function readItemRows() {
   return [...$('itemsList').children].map((r) => ({
     id: r.dataset.id || null,
+    once: r.querySelector('.i-once').checked,
     name: r.querySelector('.i-name').value.trim(),
     raw: r.querySelector('.i-val').value,
     value: parseMoney(r.querySelector('.i-val').value),
@@ -529,22 +539,34 @@ function updateItemsUI() {
   $('itemsTotal').textContent = has ? brl.format(round2(total)) : '';
   $('itemsBox').classList.toggle('has', has);
   $('fAmountWrap').hidden = has;
-  $('fDefaultWrap').hidden = has || !editingId;
+  $('fDefaultWrap').hidden = has || !editingId || $('fOnce').checked;
 }
+$('fOnce').addEventListener('change', () => {
+  if ($('fOnce').checked) {
+    $('fInst').checked = false;
+    $('fDefault').checked = false;
+  }
+  updateInstUI();
+  updateItemsUI();
+});
 const updateInstUI = () => { $('fInstWrap').hidden = !$('fInst').checked; };
 $('fInst').addEventListener('change', () => {
+  if ($('fInst').checked) $('fOnce').checked = false;
+  updateItemsUI();
   updateInstUI();
   if ($('fInst').checked && !$('fInstTotal').value) $('fInstTotal').focus();
 });
 
 function openDialog(bill, focusAmount = false) {
   editingId = bill?.id ?? null;
-  $('dlgTitle').textContent = bill ? `Editar · ${monthLabel(cur)}` : 'Nova conta';
+  $('dlgTitle').textContent = bill ? `Editar · ${monthLabel(cur)}` : `Nova conta · ${monthLabel(cur)}`;
   $('fName').value = bill?.name ?? '';
   $('fCat').value = bill?.cat ?? 'Compromissos fixos';
   $('fAmount').value = fmtInput(bill ? amountFor(bill, cur) : null);
   $('fDefault').checked = false;
   $('fDue').value = bill?.due ?? '';
+  $('onceLabel').textContent = 'Conta inteira: ' + periodLabel(bill).toLowerCase();
+  $('fOnce').checked = !bill?.inst && bill?.end === cur;
   $('fInst').checked = !!bill?.inst;
   $('fInstCur').value = bill?.inst ? Math.min(Math.max(monthDiff(bill.inst.first, cur) + 1, 1), bill.inst.total) : '1';
   $('fInstTotal').value = bill?.inst?.total ?? '';
@@ -579,10 +601,11 @@ function applyItems(bill, rows) {
   for (const r of rows) {
     const it = r.id && bill.items.find((x) => x.id === r.id);
     if (!it) {
-      bill.items.push({ id: uid(), name: r.name, start: cur, end: null, amounts: [{ from: cur, value: r.value }] });
+      bill.items.push({ id: uid(), name: r.name, start: cur, end: r.once ? cur : null, amounts: [{ from: cur, value: r.value }] });
       continue;
     }
     it.name = r.name;
+    updateEnd(it, r.once);
     if (defaultAmount(it, cur) !== r.value) {
       it.amounts = it.amounts.filter((a) => a.from < cur);
       it.amounts.push({ from: cur, value: r.value });
@@ -678,6 +701,11 @@ $('dlgForm').addEventListener('submit', (ev) => {
       }
     }
     applyMeta(bill, due, inst);
+    if (!inst) {
+      const previousEnd = bill.end;
+      updateEnd(bill, $('fOnce').checked);
+      if (bill.end !== previousEnd) bill.updatedAt = now();
+    }
 
     // observação e valor pago: só neste mês
     const e = entry(cur, bill.id);
