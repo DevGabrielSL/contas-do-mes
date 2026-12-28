@@ -218,6 +218,13 @@ test('meses e datas', () => {
   assert.ok(C.isDate('2028-02-29') && !C.isDate('2030-02-29') && !C.isDate('2030-13-01'));
 });
 
+test('sugestão usa a conta agrupadora quando o item sozinho não diz nada', () => {
+  const d = data({ bills: [] });
+  eq(K.suggest(d, 'Loja Qualquer', null, 'Mercado').catId, MARKET);
+  eq(K.suggest(d, 'Show', null, 'Gasolina').catId, 'transporte.combustivel');
+  eq(K.suggest(d, 'Show', null, 'Cartão do Fulano'), null);
+});
+
 test('sugestão de categoria: regra, histórico e ambiguidade', () => {
   const d = data({ bills: [] });
   eq(K.suggest(d, 'Supermercado Exemplo').catId, MARKET);

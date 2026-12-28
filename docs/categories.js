@@ -56,6 +56,7 @@
     [/posto|gasolina|combustivel|etanol/, 'transporte.combustivel'],
     [/uber|\b99\b|onibus|metro\b/, 'transporte.transporte-publico-e-aplicativo'],
     [/spotify|netflix|youtube|ytb|disney|hbo|prime video|globoplay/, 'assinaturas.streaming'],
+    [/chatgpt|claude|icloud|google (one|pay|play)|microsoft|office/, 'assinaturas.software'], [/pedagio/, 'transporte'], [/recarga/, 'servicos.telefone'],
     [/academia|crossfit/, 'saude.academia'], [/farmacia|drogaria|remedio/, 'saude.medicamentos'],
     [/emprestimo/, 'dividas.emprestimos'], [/acordo/, 'dividas.acordos'],
     [/aluguel/, 'moradia.aluguel'], [/condominio/, 'moradia.condominio'],
@@ -65,7 +66,18 @@
     [/racao/, 'pet.racao'], [/veterinari|petshop|pet shop/, 'pet.veterinario'], [/\bdas\b/, 'tributos.das'],
   ];
   // Só uma sugestão: nada é classificado sem confirmação. O histórico confirmado vale mais que as regras.
-  function suggest(data, name, store) {
+  // Nome da conta agrupadora vem antes: em "Gasolina", o item "Show" é combustível.
+  function suggest(data, name, store, parentName) {
+    const active = byId(data);
+    const byRule = (keys) => {
+      for (const [re, id] of RULES) {
+        const c = active.get(id);
+        if (keys.some((k) => re.test(k)) && c && !c.archived && !c.deleted) return id;
+      }
+      return null;
+    };
+    const fromParent = parentName && byRule([plain(parentName)]);
+    if (fromParent) return { catId: fromParent, why: `pela conta “${parentName}”` };
     const keys = [store, name].map(plain).filter(Boolean);
     const votes = new Map();
     for (const b of C.alive(data.bills)) {
@@ -78,12 +90,8 @@
     }
     if (votes.size === 1) return { catId: [...votes.keys()][0], why: 'mesmo nome já classificado' };
     if (votes.size > 1) return null; // histórico ambíguo: não arrisca
-    const active = byId(data);
-    for (const [re, id] of RULES) {
-      const c = active.get(id);
-      if (keys.some((k) => re.test(k)) && c && !c.archived && !c.deleted) return { catId: id, why: 'pelo nome' };
-    }
-    return null;
+    const id = byRule(keys);
+    return id ? { catId: id, why: 'pelo nome' } : null;
   }
 
   // lista para os seletores: principal seguida das subcategorias

@@ -145,9 +145,20 @@ function pendingSection(pend, unknown) {
   const items = pend.filter((l) => l.kind !== 'ajuste'), adj = pend.filter((l) => l.kind === 'ajuste');
   if (!items.length && !unknown.length && !adj.length) return null;
   const seen = new Set();
-  const rows = items.filter((l) => !seen.has(l.id) && seen.add(l.id)).slice(0, 8).map((l) => {
-    const x = l.itemId ? billById(l.billId).items.find((i) => i.id === l.itemId) : billById(l.billId);
-    const s = K.suggest(data, x.name, x.store);
+  const uniq = items.filter((l) => !seen.has(l.id) && seen.add(l.id));
+  const guess = (l) => {
+    const b = billById(l.billId), x = l.itemId ? b.items.find((i) => i.id === l.itemId) : b;
+    return K.suggest(data, x.name, x.store, l.itemId && b.name);
+  };
+  const ready = uniq.map((l) => ({ l, s: guess(l) })).filter((x) => x.s);
+  const acceptAll = () => {
+    const text = ready.map(({ l, s }) => `${l.parentName ? `${l.parentName}: ` : ''}${l.name} → ${K.label(data, s.catId)}`).join('\n');
+    if (!confirm(`Aplicar estas categorias, de cada mês em diante?\n\n${text}`)) return;
+    if (![...new Set(ready.map((x) => x.l.mk))].every(guardOpen)) return;
+    act(plural(ready.length, 'gasto classificado', 'gastos classificados'), () => { for (const { l, s } of ready) K.classify(data, l.mk, l.billId, l.itemId, s.catId, 'frente'); });
+  };
+  const rows = uniq.slice(0, an.all ? undefined : 8).map((l) => {
+    const s = guess(l);
     return h('div', { class: 'line' }, h('div', {}, h('span', {}, l.name), h('small', {}, [l.parentName && `em ${l.parentName}`, l.cents == null ? 'sem valor' : brl.format(l.cents)].filter(Boolean).join(' · '))),
       h('div', { class: 'line-actions' },
         s && h('button', { class: 'chip', title: 'Aceitar a sugestão para este gasto', onclick: () => {
@@ -155,8 +166,8 @@ function pendingSection(pend, unknown) {
         } }, `✓ ${K.label(data, s.catId).split(' › ').at(-1)}`),
         h('button', { class: 'chip warn', onclick: () => openClassify(l.mk, l.billId, l.itemId) }, s ? 'Outra' : 'Classificar')));
   });
-  return section('Para revisar', null,
-    rows, seen.size > 8 ? h('p', { class: 'foot' }, `E mais ${seen.size - 8}.`) : null,
+  return section('Para revisar', ready.length > 1 ? link(`Aceitar ${ready.length} sugestões`, acceptAll) : null,
+    rows, uniq.length > 8 ? link(an.all ? 'Mostrar menos' : `Ver todos os ${uniq.length}`, () => { an.all = !an.all; render(); }) : null,
     unknown.length ? h('div', { class: 'line' }, h('div', {}, h('span', {}, plural(unknown.length, 'gasto sem valor', 'gastos sem valor')), h('small', {}, [...new Set(unknown.map((l) => l.name))].slice(0, 5).join(', '))), link('Preencher', () => { cur = unknown[0].mk; view = 'contas'; render(); openDialog(billById(unknown[0].billId)); })) : null,
     adj.map((l) => h('div', { class: 'line' }, h('div', {}, h('span', {}, l.parentName), h('small', {}, `${brl.format(l.cents)} de diferença entre o pago e a soma dos itens`)), link('Conciliar', () => { cur = l.mk; view = 'contas'; render(); openDialog(billById(l.billId)); }))));
 }

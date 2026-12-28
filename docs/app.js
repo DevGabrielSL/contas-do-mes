@@ -622,7 +622,7 @@ function openClassify(mk, billId, itemId) {
   const x = itemId ? b.items.find((i) => i.id === itemId) : b;
   const line = C.monthLines(data, mk).find((l) => l.billId === billId && l.itemId === (itemId ?? null));
   const now = line?.catId ?? C.NONE;
-  const s = now === C.NONE ? K.suggest(data, x.name, x.store) : null;
+  const s = now === C.NONE ? K.suggest(data, x.name, x.store, itemId && b.name) : null;
   formDlg({
     title: x.name,
     intro: `${monthLabel(mk)}${line?.cents != null ? ' · ' + brl.format(line.cents) : ''}${s ? ` · Sugestão: ${K.label(data, s.catId)} (${s.why}). Confira antes de salvar.` : ''}`,
