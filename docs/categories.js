@@ -120,7 +120,10 @@
     }
   }
 
-  const api = { defaults, byId, rootOf, label, contains, suggest, tree, classify, slug, plain };
+  // compra de mercado nunca é igual à do mês anterior: vale só no mês em que foi lançada
+  const monthOnly = (catId) => catId === 'alimentacao.supermercado';
+
+  const api = { monthOnly, defaults, byId, rootOf, label, contains, suggest, tree, classify, slug, plain };
   root.ContasCategories = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -802,8 +802,19 @@ function addItemRow(it = null, e = {}) {
   flex.value = it?.flex ?? '';
   const more = h('div', { class: 'item-more', hidden: true },
     field('i-store', { value: it?.store ?? '' }, 'Estabelecimento'), field('i-person', { value: it?.person ?? '' }, 'De quem é'), ev, flex,
-    field('i-paid', { value: fmtInput(o.paidCents), inputMode: 'decimal' }, 'Pago neste item, se diferente'),
-    h('label', { class: 'check-line once-line' }, h('input', { type: 'checkbox', class: 'i-once', checked: !it?.inst && it?.end === cur }), ' ' + periodLabel(it)));
+    field('i-paid', { value: fmtInput(o.paidCents), inputMode: 'decimal' }, 'Pago neste item, se diferente'));
+  let onceChoice = !it?.inst && it?.end === cur;
+  const once = h('input', { type: 'checkbox', class: 'i-once', onchange: () => { onceChoice = once.checked; } });
+  const onceText = h('span');
+  const onceLine = h('label', { class: 'check-line once-line' }, once, onceText);
+  // mercado: sempre só no mês, sem opção de repetir (a não ser que seja parcelado)
+  const showOnce = () => {
+    const market = K.monthOnly(cat.value);
+    onceLine.hidden = instCheck.checked;
+    once.disabled = market;
+    once.checked = !instCheck.checked && (market || onceChoice);
+    onceText.textContent = market ? `Compra de mercado: ${periodLabel(it).toLowerCase()}` : periodLabel(it);
+  };
   const cell2 = (label, props) => h('label', {}, label, h('input', props));
   const instOut = h('p', { class: 'hint inst-out', 'aria-live': 'polite' });
   const instBox = h('div', { class: 'item-more inst-box', hidden: !it?.inst },
@@ -811,24 +822,24 @@ function addItemRow(it = null, e = {}) {
     cell2('Primeira parcela', { class: 'i-first', type: 'month' }), cell2('Última parcela', { class: 'i-last', type: 'month' }), instOut);
   const instCheck = h('input', { type: 'checkbox', class: 'i-inst', checked: !!it?.inst, onchange: () => {
     instBox.hidden = !instCheck.checked;
-    more.querySelector('.once-line').hidden = instCheck.checked;
-    if (instCheck.checked) { more.querySelector('.i-once').checked = false; instBox.querySelector('.i-k').focus(); }
+    showOnce();
+    if (instCheck.checked) { instBox.querySelector('.i-k').focus(); }
   } });
   const row = h('div', { class: 'item-row' },
     field('i-name', { value: it?.name ?? '' }, 'Item'),
     field('i-val', { value: it ? fmtInput(C.itemCents(it, e, cur)) : '', inputMode: 'decimal', oninput: updateItemsUI }, 'Valor'),
     h('button', { type: 'button', class: 'i-del', 'aria-label': 'Remover item', onclick: () => { row.remove(); updateItemsUI(); } }, '✕'),
     cat, h('button', { type: 'button', class: 'i-more', 'aria-expanded': 'false', onclick: (ev2) => { more.hidden = !more.hidden; ev2.target.setAttribute('aria-expanded', String(!more.hidden)); } }, 'Detalhes'),
-    h('label', { class: 'check-line' }, instCheck, ' Parcelado'), instBox, more);
+    h('label', { class: 'check-line' }, instCheck, ' Parcelado'), instBox, onceLine, more);
   linkInst(instInputs(row), instOut)(it?.inst);
-  more.querySelector('.once-line').hidden = !!it?.inst;
+  showOnce();
   if (it) row.dataset.id = it.id;
   row.dataset.cat = cat.value;
-  cat.addEventListener('change', updateItemsUI);
+  cat.addEventListener('change', () => { showOnce(); updateItemsUI(); });
   if (!it) {
     row.querySelector('.i-name').addEventListener('change', (ev2) => {
       const s = cat.value === C.NONE && K.suggest(data, ev2.target.value, null, $('fName').value);
-      if (s) cat.value = s.catId;
+      if (s) { cat.value = s.catId; showOnce(); }
     });
   }
   $('itemsList').append(row);
@@ -854,7 +865,9 @@ function updateItemsUI() {
   $('itemsBox').classList.toggle('has', has);
   $('itemsBox').hidden = income && !has;
   $('fAmountWrap').hidden = has;
-  $('fDefaultWrap').hidden = has || !editingId || $('fOnce').checked;
+  const market = K.monthOnly($('fEcon').value);
+  if (market) $('fDefault').checked = false;
+  $('fDefaultWrap').hidden = has || !editingId || $('fOnce').checked || market;
   $('fEconWrap').hidden = has || income;
   $('fIncomeWrap').hidden = !income;
   $('fCertaintyWrap').hidden = $('fNature').value !== 'variavel';
@@ -1011,7 +1024,9 @@ $('dlgForm').addEventListener('submit', (ev) => {
       bill.name = name;
       bill.group = group;
       if (rows.length || had) applyItems(bill, rows, scope);
-      if (had && !rows.length) bill.amounts = C.setFrom(bill.amounts, cur, { cents: value }); // voltou a ser um valor único
+      const market = K.monthOnly($('fEcon').value);
+      if (had && !rows.length && market) setEntry(cur, bill.id, { cents: value ?? undefined }); // mercado: valor só deste mês
+      else if (had && !rows.length) bill.amounts = C.setFrom(bill.amounts, cur, { cents: value }); // voltou a ser um valor único
       if (!had && !rows.length) {
         if ($('fDefault').checked) {
           // novo valor padrão a partir deste mês; meses anteriores mantêm o valor antigo

@@ -1,6 +1,6 @@
 // Guarda os arquivos do app para abrir sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo.
-const CACHE = 'contas-app-2.1.0';
+const CACHE = 'contas-app-2.1.1';
 const FILES = ['./', 'index.html', 'styles.css', 'theme.js', 'finance-core.js', 'categories.js', 'projection.js', 'merge.js', 'schema.js', 'sync.js', 'app.js', 'views.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
