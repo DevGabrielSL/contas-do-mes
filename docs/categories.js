@@ -120,8 +120,9 @@
     }
   }
 
-  // compra de mercado nunca é igual à do mês anterior: vale só no mês em que foi lançada
-  const monthOnly = (catId) => catId === 'alimentacao.supermercado';
+  // mercado e combustível nunca são iguais aos do mês anterior: valem só no mês em que foram lançados
+  const MONTH_ONLY = { 'alimentacao.supermercado': 'Compra de mercado', 'transporte.combustivel': 'Abastecimento' };
+  const monthOnly = (catId) => MONTH_ONLY[catId] ?? null;
 
   const api = { monthOnly, defaults, byId, rootOf, label, contains, suggest, tree, classify, slug, plain };
   root.ContasCategories = api;

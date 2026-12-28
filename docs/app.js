@@ -807,13 +807,13 @@ function addItemRow(it = null, e = {}) {
   const once = h('input', { type: 'checkbox', class: 'i-once', onchange: () => { onceChoice = once.checked; } });
   const onceText = h('span');
   const onceLine = h('label', { class: 'check-line once-line' }, once, onceText);
-  // mercado: sempre só no mês, sem opção de repetir (a não ser que seja parcelado)
+  // mercado e combustível: sempre só no mês, sem opção de repetir (a não ser que seja parcelado)
   const showOnce = () => {
-    const market = K.monthOnly(cat.value);
+    const single = K.monthOnly(cat.value);
     onceLine.hidden = instCheck.checked;
-    once.disabled = market;
-    once.checked = !instCheck.checked && (market || onceChoice);
-    onceText.textContent = market ? `Compra de mercado: ${periodLabel(it).toLowerCase()}` : periodLabel(it);
+    once.disabled = !!single;
+    once.checked = !instCheck.checked && (!!single || onceChoice);
+    onceText.textContent = single ? `${single}: ${periodLabel(it).toLowerCase()}` : periodLabel(it);
   };
   const cell2 = (label, props) => h('label', {}, label, h('input', props));
   const instOut = h('p', { class: 'hint inst-out', 'aria-live': 'polite' });
@@ -865,9 +865,9 @@ function updateItemsUI() {
   $('itemsBox').classList.toggle('has', has);
   $('itemsBox').hidden = income && !has;
   $('fAmountWrap').hidden = has;
-  const market = K.monthOnly($('fEcon').value);
-  if (market) $('fDefault').checked = false;
-  $('fDefaultWrap').hidden = has || !editingId || $('fOnce').checked || market;
+  const single = K.monthOnly($('fEcon').value);
+  if (single) $('fDefault').checked = false;
+  $('fDefaultWrap').hidden = has || !editingId || $('fOnce').checked || !!single;
   $('fEconWrap').hidden = has || income;
   $('fIncomeWrap').hidden = !income;
   $('fCertaintyWrap').hidden = $('fNature').value !== 'variavel';
@@ -1024,8 +1024,8 @@ $('dlgForm').addEventListener('submit', (ev) => {
       bill.name = name;
       bill.group = group;
       if (rows.length || had) applyItems(bill, rows, scope);
-      const market = K.monthOnly($('fEcon').value);
-      if (had && !rows.length && market) setEntry(cur, bill.id, { cents: value ?? undefined }); // mercado: valor só deste mês
+      const single = K.monthOnly($('fEcon').value);
+      if (had && !rows.length && single) setEntry(cur, bill.id, { cents: value ?? undefined }); // mercado e combustível: valor só deste mês
       else if (had && !rows.length) bill.amounts = C.setFrom(bill.amounts, cur, { cents: value }); // voltou a ser um valor único
       if (!had && !rows.length) {
         if ($('fDefault').checked) {

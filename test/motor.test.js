@@ -100,6 +100,20 @@ test('reserva de 1000: compras dentro da conta não somam até passar do valor',
   eq(proj(d).expense, 200000 + 30000 + 100000); // categoria própria do item vale mais que a da conta
 });
 
+test('mercado e combustível valem só no mês; as reservas dos dois não se misturam', () => {
+  eq(!!K.monthOnly(MARKET) && !!K.monthOnly('transporte.combustivel'), true);
+  eq(K.monthOnly('transporte'), null);
+  const FUEL = 'transporte.combustivel';
+  const g = bill('gasolina', null, { cats: cat(FUEL), items: [] });
+  const d = data({ bills: [income('s', 500000), g], budgets: [budget('o', FOOD, 100000), budget('c', FUEL, 40000)] });
+  eq(proj(d).expense, 140000);
+  g.items.push(item('a', 40000, { start: '2030-02', end: '2030-02' }));
+  eq(proj(d).expense, 140000);
+  g.items.push(item('b', 5000, { start: '2030-02', end: '2030-02' }));
+  eq(proj(d).expense, 145000);
+  eq(proj(d, '2030-03').expense, 140000);
+});
+
 test('orçamentos sobrepostos na projeção são recusados e nunca somam duas vezes', () => {
   const d = data({ budgets: [budget('mae', FOOD, 100000)] });
   const filho = budget('sub', MARKET, 80000);
