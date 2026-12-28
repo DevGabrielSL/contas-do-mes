@@ -1,26 +1,8 @@
 const { app, BrowserWindow, ipcMain, Menu, shell } = require('electron');
 const path = require('path');
-const fs = require('fs');
+const { createStorage } = require('./storage');
 
-const dataFile = () => path.join(app.getPath('userData'), 'contas.json');
-
-function loadData() {
-  try {
-    return JSON.parse(fs.readFileSync(dataFile(), 'utf8'));
-  } catch {
-    return null; // primeira execução: o renderer cria os dados iniciais
-  }
-}
-
-function saveData(data) {
-  const file = dataFile();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak');
-  fs.renameSync(tmp, file);
-  return true;
-}
+const storage = () => createStorage(app.getPath('userData'));
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -45,8 +27,9 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'docs', 'index.html'));
 }
 
-ipcMain.handle('data:load', () => loadData());
-ipcMain.handle('data:save', (_e, data) => saveData(data));
+ipcMain.handle('data:load', () => storage().load());
+ipcMain.handle('data:loadV1', () => storage().loadV1());
+ipcMain.handle('data:save', (_e, data) => storage().save(data));
 ipcMain.handle('data:openFolder', () => shell.openPath(app.getPath('userData')));
 
 app.whenReady().then(() => {
