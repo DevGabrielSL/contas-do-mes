@@ -86,6 +86,20 @@ test('orçamento residual: 1000 com 300 pagos e 150 a pagar', () => {
   eq(-P.budgetStatus(d, d.budgets[0], '2030-01').left, 10000);
 });
 
+test('reserva de 1000: compras dentro da conta não somam até passar do valor', () => {
+  const mercado = bill('mercado', null, { cats: cat(MARKET), items: [] }); // itens herdam a categoria da conta
+  const d = data({ bills: [income('s', 500000), bill('aluguel', 200000), mercado], budgets: [budget('o', FOOD, 100000)] });
+  const seen = [];
+  for (const cents of [0, 30000, 70000, 10000]) {
+    if (cents) mercado.items.push(item('i' + mercado.items.length, cents, { start: '2030-02', end: '2030-02' }));
+    seen.push(proj(d).expense);
+  }
+  assert.deepEqual(seen, [300000, 300000, 300000, 310000]);
+  eq(proj(d, '2030-03').expense, 300000); // no mês seguinte a reserva volta inteira
+  mercado.items[0].cats = cat('pet');
+  eq(proj(d).expense, 200000 + 30000 + 100000); // categoria própria do item vale mais que a da conta
+});
+
 test('orçamentos sobrepostos na projeção são recusados e nunca somam duas vezes', () => {
   const d = data({ budgets: [budget('mae', FOOD, 100000)] });
   const filho = budget('sub', MARKET, 80000);

@@ -597,3 +597,5 @@ dialog .item-row .i-cat { flex: 1 1 calc(100% - 90px); }
 .inst-box label { margin: 0; font-size: 12px; }
 dialog .inst-box input { margin-top: 4px; padding: 10px; font-size: 15px; min-width: 0; }
 .inst-box .hint { grid-column: 1 / -1; margin: 0; }
+.plan { margin-top: 12px; padding: 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.plan + .plan { border-top: 1px solid var(--line); }

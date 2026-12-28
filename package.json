@@ -1,7 +1,7 @@
 {
   "name": "contas-do-mes",
   "productName": "Contas do Mês",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Controle mensal de contas pagas",
   "main": "main.js",
   "author": "Gabriel",

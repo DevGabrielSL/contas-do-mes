@@ -98,7 +98,19 @@ const billById = (id) => data.bills.find((b) => b.id === id);
 const entry = (mk, id) => C.occ(data, mk, id);
 const amountFor = (b, mk) => C.plannedCents(data, b, mk);
 const effAmount = (b, mk) => C.effCents(data, b, mk);
-const monthStats = (mk) => C.monthStats(data, mk);
+// Totais do mês já com a reserva dos orçamentos: o que falta gastar de cada um conta como
+// previsto, e as compras lançadas saem desse valor. Só aumenta se passar dele.
+function monthStats(mk) {
+  const s = C.monthStats(data, mk);
+  const m = P.projectMonth(data, mk, { hypotheses: false });
+  s.plans = m.complements;
+  s.reserved = m.complement;
+  s.total += s.reserved;
+  s.left += s.reserved;
+  s.balance -= s.reserved;
+  if (s.plans.length) s.nMissing = m.uncovered;
+  return s;
+}
 function setEntry(mk, id, patch) {
   data.months[mk] ??= {};
   const e = { ...entry(mk, id), ...patch };
@@ -221,12 +233,21 @@ function renderHeroNote(s) {
   const note = $('heroNote');
   note.replaceChildren();
   $('sBalanceLabel').textContent = m.partial ? 'Sobra (parcial)' : 'Sobra prevista';
-  if (!s.nExp && !s.hasIncome) return;
+  $('budgetAlerts').replaceChildren();
+  if (!s.nExp && !s.hasIncome && !s.plans.length) return;
   const bits = m.issues.filter((i) => !i.soft).map((i) => i.text);
   if (m.closed) note.append('Mês fechado.');
   else if (bits.length) note.append(h('details', {}, h('summary', {}, `Previsão parcial em ${new Date().toLocaleDateString('pt-BR')}: ${bits.length} ponto(s) a completar`), h('ul', {}, bits.map((t) => h('li', {}, t)))));
-  const alerts = P.activeBudgets(data, cur).map((b) => P.budgetStatus(data, b, cur)).filter((x) => x.pct >= (x.budget.warnPct ?? 80) / 100);
-  $('budgetAlerts').replaceChildren(...alerts.map((x) => h('button', { class: 'alert' + (x.pct > 1 ? ' over' : ''), onclick: () => { view = 'analise'; render(); } },
+  const planned = new Set(s.plans.map((p) => p.budget.id));
+  const cards = s.plans.map((p) => {
+    const over = p.represented - p.expected;
+    return h('button', { class: `plan budget${over > 0 ? ' over' : ''}`, onclick: () => openBudget(p.budget) },
+      h('span', { class: 'gbar-top' }, h('span', { class: 'gname' }, `${p.budget.name}: ${brl.format(p.expected)} por mês`), h('b', {}, over > 0 ? `+${brl.format(over)}` : `restam ${brl.format(p.cents)}`)),
+      h('span', { class: 'gtrack' }, h('span', { class: 'gfill', style: `width:${Math.min(100, 100 * p.represented / (p.expected || 1))}%` })),
+      h('small', {}, over > 0 ? `${brl.format(p.represented)} lançados: passou da reserva, e só a diferença aumentou o total.` : `${brl.format(p.represented)} lançados. As próximas compras saem desta reserva, sem aumentar o total.`));
+  });
+  const alerts = P.activeBudgets(data, cur).filter((b) => !planned.has(b.id)).map((b) => P.budgetStatus(data, b, cur)).filter((x) => x.pct >= (x.budget.warnPct ?? 80) / 100);
+  $('budgetAlerts').replaceChildren(...cards, ...alerts.map((x) => h('button', { class: 'alert' + (x.pct > 1 ? ' over' : ''), onclick: () => { view = 'analise'; render(); } },
     x.pct > 1 ? `${x.budget.name}: passou ${brl.format(-x.left)} do limite` : `${x.budget.name}: ${Math.round(x.pct * 100)}% do limite, restam ${brl.format(x.left)}`)));
 }
 $('incomeStat').addEventListener('click', () => {
@@ -276,10 +297,11 @@ function renderContas() {
   $('ringFg').style.strokeDashoffset = String(RING_LEN * (1 - pct));
   $('ringPct').textContent = `${Math.round(pct * 100)}%`;
   $('progressLabel').textContent = !s.nExp ? 'Nenhuma conta neste mês'
-    : s.nPaid === s.nExp ? 'Tudo pago neste mês 🎉'
+    : s.nPaid === s.nExp && !s.reserved ? 'Tudo pago neste mês 🎉'
     : `${s.nPaid} de ${s.nExp} contas pagas`
       + (s.nLate ? ` · ${s.nLate} atrasada${s.nLate > 1 ? 's' : ''}` : '')
-      + (s.nMissing ? ` · ${s.nMissing} sem valor` : '');
+      + (s.nMissing ? ` · ${s.nMissing} sem valor` : '')
+      + (s.reserved ? ` · inclui ${brl.format(s.reserved)} de reserva` : '');
 
   const isPaidBill = (b) => !!entry(cur, b.id).paid;
   $('cAll').textContent = bills.length;
@@ -331,6 +353,12 @@ function renderContas() {
   }
 }
 
+// conta sem valor próprio que gasta da reserva de um orçamento
+function reservedBy(b) {
+  if (C.isIncome(b)) return null;
+  const lines = C.monthLines(data, cur).filter((l) => l.billId === b.id);
+  return P.projectMonth(data, cur, { hypotheses: false }).complements.map((c) => c.budget).find((x) => lines.length && lines.every((l) => P.inScope(data, x, l))) ?? null;
+}
 const expanded = new Set(); // contas com subitens abertos na tela
 
 function rowFor(b, isIncome) {
@@ -361,6 +389,8 @@ function rowFor(b, isIncome) {
   const due = dueInfo(b, cur);
   if (e.paid) {
     part(e.paidAt ? `${verb} em ${civil(e.paidAt).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}` : verb, 'st-done');
+  } else if (v == null && reservedBy(b)) {
+    part(`usa a reserva de ${reservedBy(b).name}`);
   } else if (v == null) {
     part('Valor a conferir', 'st-warn');
     if (due) part(due.text, due.cls && `st-${due.cls}`);
@@ -401,7 +431,7 @@ function rowFor(b, isIncome) {
     <label class="check"><input type="checkbox"><span class="box">${CHECK_SVG}</span></label>`);
   const shownValue = paidDiff ? e.paidCents : v;
   const amt = row.querySelector('.amount');
-  amt.textContent = shownValue == null ? 'definir' : brl.format(shownValue);
+  amt.textContent = shownValue == null ? (reservedBy(b) ? 'na reserva' : 'definir') : brl.format(shownValue);
   amt.classList.toggle('missing', shownValue == null);
   amt.addEventListener('click', () => openDialog(b, true));
   row.querySelector('.info').addEventListener('click', () => {
@@ -417,7 +447,7 @@ function rowFor(b, isIncome) {
       const line = document.createElement('div');
       line.className = 'sub-item';
       const cents = C.itemCents(it, e, cur);
-      const catId = e.items?.[it.id]?.catId ?? C.valueAt(it.cats, cur)?.catId ?? C.NONE;
+      const catId = C.catOf(b, it, e, cur);
       const chip = h('button', { class: 'chip' + (catId === C.NONE ? ' warn' : ''), onclick: () => openClassify(cur, b.id, it.id) }, catId === C.NONE ? 'Classificar' : K.label(data, catId));
       const k = instIndex(it, cur);
       line.append(h('span', {}, it.name, k ? h('span', { class: 'inst-tag', title: `Última em ${monthLabel(C.instLast(it.inst))}` }, `${k}/${it.inst.total}`) : null, chip), h('span', {}, cents == null ? 'sem valor' : brl.format(cents)));
@@ -642,7 +672,7 @@ function openClassify(mk, billId, itemId) {
 function openQuick() {
   const today = C.dateKey(new Date());
   const inMonth = cur === monthKey(new Date()) || view === 'projecao' ? today : `${cur}-01`;
-  const parents = activeBills(cur).filter((b) => !C.isIncome(b) && activeItems(b, cur).length);
+  const parents = activeBills(cur).filter((b) => !C.isIncome(b) && (activeItems(b, cur).length || amountFor(b, cur) == null));
   let touched = false;
   formDlg({
     title: 'Registrar gasto',
@@ -651,8 +681,10 @@ function openQuick() {
       { key: 'date', label: 'Data', type: 'date', value: inMonth, required: true, half: true },
       { key: 'name', label: 'Descrição', required: true, placeholder: 'ex.: Supermercado', live: (v, i, changed) => {
         if (changed === 'cat') touched = true;
-        if (touched || changed !== 'name') return;
-        const s = v.name.trim().length > 2 ? K.suggest(data, v.name) : null;
+        if (touched || !['name', 'parent'].includes(changed)) return;
+        const p = v.parent && billById(v.parent);
+        const inherited = p ? C.catOf(p, null, entry(cur, p.id), cur) : C.NONE;
+        const s = inherited !== C.NONE ? { catId: inherited, why: `pela conta “${p.name}”` } : v.name.trim().length > 2 || p ? K.suggest(data, v.name, null, p?.name) : null;
         i.cat.value = s?.catId ?? C.NONE;
         i.cat.parentElement.querySelector('small').textContent = s ? `Sugerida ${s.why}. Troque se não for isso.` : 'Se não souber agora, dá para classificar depois.';
       } },
@@ -704,7 +736,7 @@ function updateEnd(record, checked) {
   if (checked) record.end = cur;
   else if (record.end === cur) record.end = null;
 }
-const catNow = (x, o) => o?.catId ?? C.valueAt(x?.cats, cur)?.catId ?? C.NONE;
+const catNow = (bill, item) => (bill ? C.catOf(bill, item, entry(cur, bill.id), cur) : C.NONE);
 
 // Quatro campos ligados: parcela deste mês, total, primeira e última.
 // Mudar um acerta os outros, então dá para preencher do jeito que a pessoa souber.
@@ -759,7 +791,9 @@ const instInputs = (row) => ({ k: row.querySelector('.i-k'), n: row.querySelecto
 function addItemRow(it = null, e = {}) {
   const o = it ? e.items?.[it.id] ?? {} : {};
   const field = (cls, props, label) => h('input', { class: cls, 'aria-label': label, placeholder: label, ...props });
-  const cat = catSelect(catNow(it, o));
+  const parent = editingId ? billById(editingId) : null;
+  const start = catNow(parent, it);
+  const cat = catSelect(it || start !== C.NONE ? start : K.suggest(data, '', null, parent?.name ?? $('fName').value)?.catId);
   cat.classList.add('i-cat');
   cat.setAttribute('aria-label', 'Categoria do item');
   const ev = h('select', { class: 'i-event', 'aria-label': 'Evento' }, eventOptions(it?.eventId).map(([v, l]) => new Option(v ? l : 'Sem evento', v)));
@@ -793,7 +827,7 @@ function addItemRow(it = null, e = {}) {
   cat.addEventListener('change', updateItemsUI);
   if (!it) {
     row.querySelector('.i-name').addEventListener('change', (ev2) => {
-      const s = cat.value === C.NONE && K.suggest(data, ev2.target.value);
+      const s = cat.value === C.NONE && K.suggest(data, ev2.target.value, null, $('fName').value);
       if (s) cat.value = s.catId;
     });
   }
@@ -857,7 +891,7 @@ function openDialog(bill, focusAmount = false, group = 'Compromissos fixos') {
   $('fAmount').value = fmtInput(bill && !items.length ? amountFor(bill, cur) : null);
   $('fDefault').checked = false;
   $('fDue').value = bill?.due ?? '';
-  const econ = catSelect(catNow(bill, e));
+  const econ = catSelect(catNow(bill, null));
   econ.id = 'fEcon';
   econ.dataset.was = econ.value;
   econ.addEventListener('change', updateItemsUI);
@@ -1136,6 +1170,7 @@ function renderSummary() {
   $('groupTitle').textContent = `Por grupo · ${monthLabel(cur)}`;
   const box = $('groupBars');
   box.replaceChildren();
+  if (s.reserved) box.append(h('p', { class: 'hint' }, `Mais ${brl.format(s.reserved)} reservados nos orçamentos, ainda sem grupo.`));
   const groups = GRUPOS.filter((g) => s.groups[g]).sort((a, b) => s.groups[b] - s.groups[a]);
   if (!groups.length) { box.innerHTML = '<p class="hint">Nenhuma despesa neste mês.</p>'; return; }
   const top = s.groups[groups[0]];

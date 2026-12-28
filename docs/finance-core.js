@@ -95,6 +95,12 @@
     return k >= 1 && k <= bill.inst.total ? k : null;
   }
 
+  // categoria no mês: a da ocorrência, a do item ou, se o item não tem, a da conta onde ele está
+  function catOf(bill, item, e, mk) {
+    const own = (x, o) => o?.catId ?? valueAt(x.cats, mk)?.catId;
+    return (item && own(item, e.items?.[item.id])) ?? own(bill, e) ?? NONE;
+  }
+
   // ---------- linhas analíticas ----------
   // Uma linha por despesa: a conta simples ou cada item da conta composta.
   // Se o total pago difere da soma dos itens, a diferença vira uma linha "ajuste".
@@ -107,7 +113,7 @@
       const items = activeItems(b, mk);
       const base = { mk, billId: b.id, group: b.group, paid, due: b.due ?? null, paidAt: e.paidAt ?? null };
       const line = (x, o, kind, planned, actual, origin) => {
-        const cat = o.catId ?? valueAt(x.cats, mk)?.catId ?? NONE;
+        const cat = catOf(b, kind === 'item' ? x : null, e, mk);
         return {
           ...base, kind, id: kind === 'item' ? `${b.id}/${x.id}` : b.id, itemId: kind === 'item' ? x.id : null,
           name: x.name, parentName: kind === 'item' ? b.name : null,
@@ -215,7 +221,7 @@
   const api = {
     INCOME, GROUPS, NONE, pad, monthKey, dateKey, shiftMonth, monthDiff, daysIn, yearMonths, isMonth, isDate,
     toCents, parseMoney, sum, alive, inForce, valueAt, setFrom, byOrder, activeBills, activeItems, occ, isIncome, isClosed,
-    defaultCents, itemCents, plannedCents, effCents, instIndex, instLast, monthLines, monthIncome, monthStats, isOverdue, groupLines,
+    defaultCents, itemCents, plannedCents, effCents, instIndex, instLast, catOf, monthLines, monthIncome, monthStats, isOverdue, groupLines,
   };
   root.ContasCore = api;
   if (typeof module !== 'undefined') module.exports = api;

@@ -16,7 +16,7 @@ Controle de contas do casal, mês a mês: o que foi pago, para onde foi o dinhei
 2. **Renda variável.** Cadastre como *Variável* e diga quanto é certa: *confirmada* entra em todos os cenários, *planejada* no base e no otimista, *incerta* só no otimista. Quando receber, marque a mesma ficha: não cadastre outra.
 3. **Categorias.** Em *Análise → Para revisar*, confirme as sugestões ou escolha outra. A categoria pode valer só no mês, dali em diante ou em todos os meses. O valor nunca muda.
 4. **Parcelas.** Marque *Compra parcelada* na conta, ou *Parcelado* em um item dentro dela. Informe a parcela do mês e o total (9 e 10), ou o mês da primeira e o da última: o app completa o resto, mostra 9/10, 10/10 e tira o gasto depois da última.
-5. **Orçamentos.** Em *Análise → Orçamentos*. Com *Usar na projeção*, o app soma só o que ainda falta gastar, já descontando o que foi lançado, inclusive dentro de outra conta.
+5. **Orçamentos.** Em *Análise → Orçamentos*. Com *Usar na projeção*, o app soma só o que ainda falta gastar, já descontando o que foi lançado, inclusive dentro de outra conta. Exemplo: com R$ 1.000 para alimentação, o mês já conta R$ 1.000; as compras saem daí e o total só aumenta se passarem disso.
 6. **Viagens.** *⋯ → Eventos e viagens*. Ligue os gastos ao evento; cada um conta uma vez só no total.
 7. **Reserva.** Em *Projeção → Reserva*. Só *Guardei dinheiro* muda o valor guardado; saldo positivo na projeção é estimativa.
 8. **Fechar o mês.** Depois de conferir, abra o mês na Projeção e toque em *Fechar mês*. Com três meses fechados, o app sugere valores de orçamento.
