@@ -15,10 +15,11 @@ Controle de contas do casal, mês a mês: o que foi pago, para onde foi o dinhei
 1. **Rendas.** Cadastre cada salário no grupo *Receitas*, como renda fixa. Ele é previsão até você marcar que recebeu. Veio diferente? Abra a renda no mês e preencha *Valor pago*. Mudou de vez? Altere o valor e marque *Usar também nos próximos meses*.
 2. **Renda variável.** Cadastre como *Variável* e diga quanto é certa: *confirmada* entra em todos os cenários, *planejada* no base e no otimista, *incerta* só no otimista. Quando receber, marque a mesma ficha: não cadastre outra.
 3. **Categorias.** Em *Análise → Para revisar*, confirme as sugestões ou escolha outra. A categoria pode valer só no mês, dali em diante ou em todos os meses. O valor nunca muda.
-4. **Orçamentos.** Em *Análise → Orçamentos*. Com *Usar na projeção*, o app soma só o que ainda falta gastar, já descontando o que foi lançado, inclusive dentro de outra conta.
-5. **Viagens.** *⋯ → Eventos e viagens*. Ligue os gastos ao evento; cada um conta uma vez só no total.
-6. **Reserva.** Em *Projeção → Reserva*. Só *Guardei dinheiro* muda o valor guardado; saldo positivo na projeção é estimativa.
-7. **Fechar o mês.** Depois de conferir, abra o mês na Projeção e toque em *Fechar mês*. Com três meses fechados, o app sugere valores de orçamento.
+4. **Parcelas.** Marque *Compra parcelada* na conta, ou *Parcelado* em um item dentro dela. Informe a parcela do mês e o total (9 e 10), ou o mês da primeira e o da última: o app completa o resto, mostra 9/10, 10/10 e tira o gasto depois da última.
+5. **Orçamentos.** Em *Análise → Orçamentos*. Com *Usar na projeção*, o app soma só o que ainda falta gastar, já descontando o que foi lançado, inclusive dentro de outra conta.
+6. **Viagens.** *⋯ → Eventos e viagens*. Ligue os gastos ao evento; cada um conta uma vez só no total.
+7. **Reserva.** Em *Projeção → Reserva*. Só *Guardei dinheiro* muda o valor guardado; saldo positivo na projeção é estimativa.
+8. **Fechar o mês.** Depois de conferir, abra o mês na Projeção e toque em *Fechar mês*. Com três meses fechados, o app sugere valores de orçamento.
 
 *Parcial* quer dizer que falta alguma informação naquele mês. O saldo da projeção não é saldo de banco.
 

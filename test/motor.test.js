@@ -61,6 +61,16 @@ test('mudança de valor, parcelas, avulsa e pai encerrado', () => {
   eq(total(f, '2030-02'), 0);
 });
 
+test('item parcelado: 9/10 neste mês, 10/10 no próximo e depois sai', () => {
+  const d = data({ bills: [bill('cartao', 0, { items: [item('x', 10000, { inst: { first: '2029-05', total: 10 }, end: '2030-02' }), item('fixo', 500)] })] });
+  const at = (mk) => C.monthLines(d, mk).find((l) => l.itemId === 'x');
+  assert.deepEqual([at('2030-01').inst, at('2030-02').inst, at('2030-03')], [{ k: 9, total: 10 }, { k: 10, total: 10 }, undefined]);
+  eq(at('2030-01').nature, 'parcela');
+  eq(C.monthLines(d, '2030-01').find((l) => l.itemId === 'fixo').inst, null);
+  assert.deepEqual(['2030-02', '2030-03'].map((m) => total(d, m)), [10500, 500]);
+  assert.deepEqual(P.endings(d, 2030).map((e) => [e.name, e.end, e.inst]), [['cartao: x', '2030-02', true]]);
+});
+
 test('orçamento residual: 1000 com 300 pagos e 150 a pagar', () => {
   const d = data({
     bills: [bill('a', 30000, { cats: cat(MARKET) }), bill('marcador', 0, { items: [item('b', 15000, { cats: cat(MARKET) })] })],

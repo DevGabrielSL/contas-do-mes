@@ -593,3 +593,7 @@ dialog .item-row .i-cat { flex: 1 1 calc(100% - 90px); }
 .item-more .check-line { grid-column: 1 / -1; }
 @media (max-width: 560px) { .item-more .i-paid { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.inst-tag { margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 11.5px; font-weight: 600; color: var(--text); border: 1px solid var(--line-strong); font-variant-numeric: tabular-nums; }
+.inst-box label { margin: 0; font-size: 12px; }
+dialog .inst-box input { margin-top: 4px; }
+.inst-box .hint { grid-column: 1 / -1; margin: 0; }

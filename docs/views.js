@@ -85,7 +85,7 @@ function rankSection(lines, total) {
 }
 // linhas de lançamento: usadas em todos os detalhamentos
 function lineRow(l) {
-  const sub = [l.parentName && `em ${l.parentName}`, an.span > 1 && `${monthShort(l.mk)} ${l.mk.slice(0, 4)}`, l.date && dayMonth(l.date), l.paid ? 'pago' : 'a pagar', l.eventId && eventName(l.eventId), l.origin === 'herdado' && 'valor previsto'].filter(Boolean).join(' · ');
+  const sub = [l.inst?.k && `parcela ${l.inst.k}/${l.inst.total}`, l.parentName && `em ${l.parentName}`, an.span > 1 && `${monthShort(l.mk)} ${l.mk.slice(0, 4)}`, l.date && dayMonth(l.date), l.paid ? 'pago' : 'a pagar', l.eventId && eventName(l.eventId), l.origin === 'herdado' && 'valor previsto'].filter(Boolean).join(' · ');
   return h('div', { class: 'line' },
     h('div', {}, h('span', {}, l.name), h('small', {}, sub),
       l.kind === 'ajuste' ? h('small', { class: 'warn-text' }, 'O valor pago é diferente da soma dos itens. Informe o pago de cada item em Detalhes.')

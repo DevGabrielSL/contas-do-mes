@@ -53,16 +53,16 @@
       const check = (x, where) => {
         if (typeof x.name !== 'string') err(`${where}: sem nome`);
         span(x, where);
+        if (x.inst) {
+          if (!Number.isInteger(x.inst.total) || x.inst.total < 1 || !C.isMonth(x.inst.first)) err(`${where}: parcelas inválidas`);
+          else if (!x.end || x.end > C.instLast(x.inst)) warnings.push(`${where}: fim não combina com as parcelas`);
+        }
         history(x.amounts, where, (a) => cents(a.cents, where));
         history(x.cats, where, (c) => catRef(c.catId, where));
       };
       check(b, `conta ${b.id}`);
       if (!C.GROUPS.includes(b.group)) err(`conta ${b.id}: grupo inválido`);
       if (b.due != null && !(Number.isInteger(b.due) && b.due >= 1 && b.due <= 31)) err(`conta ${b.id}: vencimento inválido`);
-      if (b.inst) {
-        if (!Number.isInteger(b.inst.total) || b.inst.total < 1 || !C.isMonth(b.inst.first)) err(`conta ${b.id}: parcelas inválidas`);
-        else if (!b.end || b.end > C.shiftMonth(b.inst.first, b.inst.total - 1)) warnings.push(`conta ${b.id}: fim não combina com as parcelas`);
-      }
       if (b.items !== undefined && !Array.isArray(b.items)) err(`conta ${b.id}: itens inválidos`);
       else for (const i of b.items || []) { if (!isObj(i) || typeof i.id !== 'string') err(`conta ${b.id}: item sem identificação`); else check(i, `item ${b.id}/${i.id}`); }
     }

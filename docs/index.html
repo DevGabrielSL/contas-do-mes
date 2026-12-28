@@ -162,9 +162,12 @@
       </details>
       <label class="check-line"><input type="checkbox" id="fOnce"><span id="onceLabel"></span></label>
       <label class="check-line"><input type="checkbox" id="fInst"> Compra parcelada</label>
-      <div class="field-row" id="fInstWrap">
-        <label class="grow">Parcela deste mês <input id="fInstCur" type="number" inputmode="numeric" min="1" placeholder="1"></label>
-        <label class="grow">Total de parcelas <input id="fInstTotal" type="number" inputmode="numeric" min="1" placeholder="12"></label>
+      <div class="form-grid" id="fInstWrap">
+        <label class="half">Parcela deste mês <input id="fInstCur" inputmode="numeric" placeholder="9"></label>
+        <label class="half">Total de parcelas <input id="fInstTotal" inputmode="numeric" placeholder="10"></label>
+        <label class="half">Primeira parcela <input id="fInstFirst" type="month"></label>
+        <label class="half">Última parcela <input id="fInstLast" type="month"></label>
+        <p class="hint" id="fInstOut" aria-live="polite"></p>
       </div>
       <div class="month-box">
         <div class="month-box-title">Só em <span id="fMonthName"></span></div>

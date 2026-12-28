@@ -88,6 +88,7 @@
     return known.length ? sum(known) : null;
   }
 
+  // parcela do mês (1, 2, 3…); vale para a conta inteira ou para um item dela
   function instIndex(bill, mk) {
     if (!bill.inst) return null;
     const k = monthDiff(bill.inst.first, mk) + 1;
@@ -112,7 +113,8 @@
           name: x.name, parentName: kind === 'item' ? b.name : null,
           catId: cat, store: x.store ?? null, person: x.person ?? b.person ?? null, flex: x.flex ?? b.flex ?? null,
           eventId: x.eventId ?? b.eventId ?? null, date: x.date ?? (kind === 'item' ? null : e.paidAt ?? null),
-          nature: b.inst ? 'parcela' : x.start === x.end || (kind === 'item' && b.start === b.end) ? 'avulsa' : 'recorrente',
+          inst: x.inst || b.inst ? { k: instIndex(x.inst ? x : b, mk), total: (x.inst ?? b.inst).total } : null,
+          nature: x.inst || b.inst ? 'parcela' : x.start === x.end || (kind === 'item' && b.start === b.end) ? 'avulsa' : 'recorrente',
           planned, actual, origin, cents: paid ? actual : planned,
         };
       };
@@ -208,10 +210,12 @@
     return [...map.values()].sort((a, b) => b.cents - a.cents || (a.key < b.key ? -1 : 1));
   }
 
+  const instLast = (inst) => shiftMonth(inst.first, inst.total - 1);
+
   const api = {
     INCOME, GROUPS, NONE, pad, monthKey, dateKey, shiftMonth, monthDiff, daysIn, yearMonths, isMonth, isDate,
     toCents, parseMoney, sum, alive, inForce, valueAt, setFrom, byOrder, activeBills, activeItems, occ, isIncome, isClosed,
-    defaultCents, itemCents, plannedCents, effCents, instIndex, monthLines, monthIncome, monthStats, isOverdue, groupLines,
+    defaultCents, itemCents, plannedCents, effCents, instIndex, instLast, monthLines, monthIncome, monthStats, isOverdue, groupLines,
   };
   root.ContasCore = api;
   if (typeof module !== 'undefined') module.exports = api;

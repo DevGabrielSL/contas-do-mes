@@ -419,7 +419,8 @@ function rowFor(b, isIncome) {
       const cents = C.itemCents(it, e, cur);
       const catId = e.items?.[it.id]?.catId ?? C.valueAt(it.cats, cur)?.catId ?? C.NONE;
       const chip = h('button', { class: 'chip' + (catId === C.NONE ? ' warn' : ''), onclick: () => openClassify(cur, b.id, it.id) }, catId === C.NONE ? 'Classificar' : K.label(data, catId));
-      line.append(h('span', {}, it.name, chip), h('span', {}, cents == null ? 'sem valor' : brl.format(cents)));
+      const k = instIndex(it, cur);
+      line.append(h('span', {}, it.name, k ? h('span', { class: 'inst-tag', title: `Última em ${monthLabel(C.instLast(it.inst))}` }, `${k}/${it.inst.total}`) : null, chip), h('span', {}, cents == null ? 'sem valor' : brl.format(cents)));
       list.append(line);
     }
     const edit = document.createElement('button');
@@ -705,6 +706,56 @@ function updateEnd(record, checked) {
 }
 const catNow = (x, o) => o?.catId ?? C.valueAt(x?.cats, cur)?.catId ?? C.NONE;
 
+// Quatro campos ligados: parcela deste mês, total, primeira e última.
+// Mudar um acerta os outros, então dá para preencher do jeito que a pessoa souber.
+function linkInst(f, out) {
+  const show = () => {
+    const i = readInst(f);
+    out.textContent = !i ? 'Preencha a parcela e o total, ou a primeira e a última.'
+      : i.error ?? (i.k === i.n ? `Em ${monthLabel(cur).toLowerCase()} é a última: ${i.k}/${i.n}.` : `Em ${monthLabel(cur).toLowerCase()} é a ${i.k}/${i.n}; no mês seguinte, ${i.k + 1}/${i.n}. Depois da última, sai da lista.`);
+  };
+  const int = (x) => parseIntField(x.value, 1, 360) || null;
+  const byCount = () => {
+    const k = int(f.k), n = int(f.n);
+    f.first.value = k ? shiftMonth(cur, 1 - k) : '';
+    f.last.value = k && n ? shiftMonth(cur, n - k) : '';
+  };
+  f.k.addEventListener('input', () => { byCount(); show(); });
+  f.n.addEventListener('input', () => { byCount(); show(); });
+  f.first.addEventListener('input', () => {
+    if (C.isMonth(f.first.value)) {
+      f.k.value = C.monthDiff(f.first.value, cur) + 1;
+      if (int(f.n)) f.last.value = shiftMonth(f.first.value, int(f.n) - 1);
+      else if (C.isMonth(f.last.value)) f.n.value = C.monthDiff(f.first.value, f.last.value) + 1;
+    }
+    show();
+  });
+  f.last.addEventListener('input', () => {
+    if (C.isMonth(f.last.value)) {
+      if (C.isMonth(f.first.value)) f.n.value = C.monthDiff(f.first.value, f.last.value) + 1;
+      else if (int(f.n)) { f.first.value = shiftMonth(f.last.value, 1 - int(f.n)); f.k.value = C.monthDiff(f.first.value, cur) + 1; }
+    }
+    show();
+  });
+  return (inst) => {
+    f.k.value = inst ? C.monthDiff(inst.first, cur) + 1 : '';
+    f.n.value = inst?.total ?? '';
+    byCount();
+    show();
+  };
+}
+// { k, n } se estiver certo, { error } se não, null se vazio
+function readInst(f) {
+  if (![f.k, f.n, f.first, f.last].some((x) => x.value.trim())) return null;
+  const k = Number(f.k.value), n = Number(f.n.value);
+  if (!f.k.value || !f.n.value) return { error: 'Falta informar a parcela deste mês ou o total.' };
+  if (!Number.isInteger(k) || !Number.isInteger(n) || n < 1 || n > 360) return { error: 'O total vai de 1 a 360 parcelas.' };
+  if (k < 1) return { error: `A primeira parcela é depois de ${monthLabel(cur).toLowerCase()}. Abra o mês em que ela começa.` };
+  if (k > n) return { error: `Pelas datas, a última parcela foi antes de ${monthLabel(cur).toLowerCase()}.` };
+  return { k, n };
+}
+const instInputs = (row) => ({ k: row.querySelector('.i-k'), n: row.querySelector('.i-n'), first: row.querySelector('.i-first'), last: row.querySelector('.i-last') });
+
 function addItemRow(it = null, e = {}) {
   const o = it ? e.items?.[it.id] ?? {} : {};
   const field = (cls, props, label) => h('input', { class: cls, 'aria-label': label, placeholder: label, ...props });
@@ -718,12 +769,25 @@ function addItemRow(it = null, e = {}) {
   const more = h('div', { class: 'item-more', hidden: true },
     field('i-store', { value: it?.store ?? '' }, 'Estabelecimento'), field('i-person', { value: it?.person ?? '' }, 'De quem é'), ev, flex,
     field('i-paid', { value: fmtInput(o.paidCents), inputMode: 'decimal' }, 'Pago neste item, se diferente'),
-    h('label', { class: 'check-line' }, h('input', { type: 'checkbox', class: 'i-once', checked: it?.end === cur }), ' ' + periodLabel(it)));
+    h('label', { class: 'check-line once-line' }, h('input', { type: 'checkbox', class: 'i-once', checked: !it?.inst && it?.end === cur }), ' ' + periodLabel(it)));
+  const cell2 = (label, props) => h('label', {}, label, h('input', props));
+  const instOut = h('p', { class: 'hint inst-out', 'aria-live': 'polite' });
+  const instBox = h('div', { class: 'item-more inst-box', hidden: !it?.inst },
+    cell2('Parcela deste mês', { class: 'i-k', inputMode: 'numeric', placeholder: '9' }), cell2('Total de parcelas', { class: 'i-n', inputMode: 'numeric', placeholder: '10' }),
+    cell2('Primeira parcela', { class: 'i-first', type: 'month' }), cell2('Última parcela', { class: 'i-last', type: 'month' }), instOut);
+  const instCheck = h('input', { type: 'checkbox', class: 'i-inst', checked: !!it?.inst, onchange: () => {
+    instBox.hidden = !instCheck.checked;
+    more.querySelector('.once-line').hidden = instCheck.checked;
+    if (instCheck.checked) { more.querySelector('.i-once').checked = false; instBox.querySelector('.i-k').focus(); }
+  } });
   const row = h('div', { class: 'item-row' },
     field('i-name', { value: it?.name ?? '' }, 'Item'),
     field('i-val', { value: it ? fmtInput(C.itemCents(it, e, cur)) : '', inputMode: 'decimal', oninput: updateItemsUI }, 'Valor'),
     h('button', { type: 'button', class: 'i-del', 'aria-label': 'Remover item', onclick: () => { row.remove(); updateItemsUI(); } }, '✕'),
-    cat, h('button', { type: 'button', class: 'i-more', 'aria-expanded': 'false', onclick: (ev2) => { more.hidden = !more.hidden; ev2.target.setAttribute('aria-expanded', String(!more.hidden)); } }, 'Detalhes'), more);
+    cat, h('button', { type: 'button', class: 'i-more', 'aria-expanded': 'false', onclick: (ev2) => { more.hidden = !more.hidden; ev2.target.setAttribute('aria-expanded', String(!more.hidden)); } }, 'Detalhes'),
+    h('label', { class: 'check-line' }, instCheck, ' Parcelado'), instBox, more);
+  linkInst(instInputs(row), instOut)(it?.inst);
+  more.querySelector('.once-line').hidden = !!it?.inst;
   if (it) row.dataset.id = it.id;
   row.dataset.cat = cat.value;
   cat.addEventListener('change', updateItemsUI);
@@ -744,6 +808,7 @@ function readItemRows() {
       id: r.dataset.id || null, name: v('.i-name'), raw: v('.i-val'), value: C.parseMoney(v('.i-val')),
       cat: v('.i-cat'), catWas: r.dataset.cat, store: v('.i-store'), person: v('.i-person'), eventId: v('.i-event'), flex: v('.i-flex'),
       paidCents: C.parseMoney(v('.i-paid')), once: r.querySelector('.i-once').checked,
+      inst: r.querySelector('.i-inst').checked ? readInst(instInputs(r)) ?? { error: 'Informe as parcelas ou desmarque “Parcelado”.' } : null,
     };
   }).filter((r) => r.name || r.raw);
 }
@@ -772,12 +837,14 @@ $('fOnce').addEventListener('change', () => {
   updateInstUI();
   updateItemsUI();
 });
+const billInst = { k: $('fInstCur'), n: $('fInstTotal'), first: $('fInstFirst'), last: $('fInstLast') };
+const setBillInst = linkInst(billInst, $('fInstOut'));
 const updateInstUI = () => { $('fInstWrap').hidden = !$('fInst').checked; };
 $('fInst').addEventListener('change', () => {
   if ($('fInst').checked) $('fOnce').checked = false;
   updateItemsUI();
   updateInstUI();
-  if ($('fInst').checked && !$('fInstTotal').value) $('fInstTotal').focus();
+  if ($('fInst').checked && !$('fInstTotal').value) $('fInstCur').focus();
 });
 
 function openDialog(bill, focusAmount = false, group = 'Compromissos fixos') {
@@ -807,8 +874,7 @@ function openDialog(bill, focusAmount = false, group = 'Compromissos fixos') {
   $('onceLabel').textContent = 'Conta inteira: ' + periodLabel(bill).toLowerCase();
   $('fOnce').checked = !bill?.inst && bill?.end === cur;
   $('fInst').checked = !!bill?.inst;
-  $('fInstCur').value = bill?.inst ? Math.min(Math.max(C.monthDiff(bill.inst.first, cur) + 1, 1), bill.inst.total) : '1';
-  $('fInstTotal').value = bill?.inst?.total ?? '';
+  setBillInst(bill?.inst);
   updateInstUI();
   $('fMonthName').textContent = monthLabel(cur);
   $('fNote').value = e.note ?? '';
@@ -843,10 +909,13 @@ function applyItems(bill, rows, scope) {
       bill.items.push(it);
     } else {
       it.name = r.name;
-      updateEnd(it, r.once);
+      if (!r.inst && !it.inst) updateEnd(it, r.once);
       if (C.itemCents(it, entry(cur, bill.id), cur) !== r.value) it.amounts = C.setFrom(it.amounts, cur, { cents: r.value });
       if (r.cat !== r.catWas) K.classify(data, cur, bill.id, it.id, r.cat, scope);
     }
+    const had = !!it.inst;
+    applyInst(it, r.inst);
+    if (had && !r.inst) updateEnd(it, r.once);
     for (const k of ['store', 'person', 'eventId', 'flex']) setOpt(it, k, r[k]);
     // valor pago por item: só deste mês
     const old = entry(cur, bill.id).items?.[it.id]?.paidCents ?? null;
@@ -859,14 +928,14 @@ function applyItems(bill, rows, scope) {
   }
 }
 
-// parcelas (valem para todos os meses da conta)
+// parcelas da conta inteira ou de um item: definem também o último mês
 function applyInst(b, inst) {
   if (inst) {
     const first = shiftMonth(cur, -(inst.k - 1));
     b.inst = { total: inst.n, first };
-    b.end = shiftMonth(first, inst.n - 1);
+    b.end = C.instLast(b.inst);
   } else if (b.inst) {
-    if (b.end === shiftMonth(b.inst.first, b.inst.total - 1)) b.end = null;
+    if (b.end === C.instLast(b.inst)) b.end = null;
     delete b.inst;
   }
 }
@@ -878,16 +947,16 @@ $('dlgForm').addEventListener('submit', (ev) => {
   const income = group === C.INCOME;
   const rows = readItemRows();
   if (rows.some((r) => !r.name || Number.isNaN(r.value) || Number.isNaN(r.paidCents))) return fail('Cada item precisa de nome e um valor válido (ex.: 49,90). Em branco fica como “sem valor”.');
+  const badInst = rows.find((r) => r.inst?.error);
+  if (badInst) return fail(`${badInst.name}: ${badInst.inst.error}`);
   const value = rows.length ? null : C.parseMoney($('fAmount').value);
   if (!name || Number.isNaN(value)) return fail('Confira o nome e o valor (ex.: 1.250,00).');
   const due = parseIntField($('fDue').value, 1, 31);
   if (Number.isNaN(due)) return fail('O dia do vencimento vai de 1 a 31.');
   let inst = null;
   if ($('fInst').checked && !income) {
-    const n = parseIntField($('fInstTotal').value, 1, 360);
-    const k = parseIntField($('fInstCur').value || '1', 1, 360);
-    if (n == null || Number.isNaN(n) || Number.isNaN(k) || k > n) return fail('Confira as parcelas: a parcela deste mês não pode passar do total (ex.: 3 de 12).');
-    inst = { k, n };
+    inst = readInst(billInst) ?? { error: 'Informe as parcelas ou desmarque “Compra parcelada”.' };
+    if (inst.error) return fail(inst.error);
   }
   const note = $('fNote').value.trim();
   const paidCents = C.parseMoney($('fPaidValue').value);
@@ -1106,7 +1175,7 @@ function csvFor(months) {
           e.paid ? num(e.paidCents ?? v) : '',
           e.paid && e.paidAt ? civil(e.paidAt).toLocaleDateString('pt-BR') : '',
           e.note ?? '',
-          activeItems(b, mk).map((i) => `${i.name} ${num(C.itemCents(i, e, mk))}`).join(' | ')]);
+          activeItems(b, mk).map((i) => `${i.name}${instIndex(i, mk) ? ` (${instIndex(i, mk)} de ${i.inst.total})` : ''} ${num(C.itemCents(i, e, mk))}`).join(' | ')]);
       }
     }
   }
@@ -1148,7 +1217,7 @@ for (const id of ['sumDlg', 'csvDlg']) {
 
 // planilha analítica: uma linha por despesa, sem repetir a conta que agrupa
 function csvAnalytic(months) {
-  const rows = [['Competência', 'Vencimento', 'Data do pagamento', 'ID da conta', 'ID do item', 'Descrição', 'Conta agrupadora', 'Grupo de pagamento', 'Categoria', 'Subcategoria', 'Estabelecimento', 'De quem', 'Evento', 'Natureza', 'Situação', 'Valor previsto', 'Valor realizado', 'Origem do valor', 'Classificação', 'Qualidade']];
+  const rows = [['Competência', 'Vencimento', 'Data do pagamento', 'ID da conta', 'ID do item', 'Descrição', 'Conta agrupadora', 'Grupo de pagamento', 'Categoria', 'Subcategoria', 'Estabelecimento', 'De quem', 'Evento', 'Natureza', 'Parcela', 'Situação', 'Valor previsto', 'Valor realizado', 'Origem do valor', 'Classificação', 'Qualidade']];
   const cats = K.byId(data);
   const events = new Map(data.events.map((e) => [e.id, e.name]));
   const day = (d) => (d ? civil(d).toLocaleDateString('pt-BR') : '');
@@ -1156,7 +1225,7 @@ function csvAnalytic(months) {
     for (const l of C.monthLines(data, mk)) {
       const root = K.rootOf(data, l.catId);
       rows.push([mk, l.due ? day(`${mk}-${C.pad(Math.min(l.due, daysIn(mk)))}`) : '', l.paid ? day(l.paidAt) : '', l.billId, l.itemId ?? '', l.name, l.parentName ?? '', l.group,
-        cats.get(root)?.name ?? '', root === l.catId ? '' : cats.get(l.catId)?.name ?? '', l.store ?? '', l.person ?? '', events.get(l.eventId) ?? '', l.nature,
+        cats.get(root)?.name ?? '', root === l.catId ? '' : cats.get(l.catId)?.name ?? '', l.store ?? '', l.person ?? '', events.get(l.eventId) ?? '', l.nature, l.inst?.k ? `${l.inst.k} de ${l.inst.total}` : '',
         l.paid ? 'Pago' : 'A pagar', num(l.planned), num(l.actual), l.origin, l.catId === C.NONE ? 'pendente' : 'confirmada', l.cents == null ? 'sem valor' : l.kind === 'ajuste' ? 'conciliar' : 'ok']);
     }
   }
