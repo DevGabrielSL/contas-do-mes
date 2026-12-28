@@ -1,31 +1,47 @@
 # Contas do Mês
 
-Controle simples de contas pagas, mês a mês.
+Controle de contas do casal, mês a mês: o que foi pago, para onde foi o dinheiro e como ficam os próximos meses.
+
+## Como usar
+
+**Contas**: a lista do mês. Marque o que foi pago, toque no nome para editar. O botão **+** registra um gasto do dia a dia; *⋯ → Nova conta ou renda* cadastra o que se repete ou é parcelado.
+
+**Análise**: mostra os gastos por categoria, estabelecimento, conta agrupadora ou evento. *Já pago* e *Previsão de fechamento* nunca se misturam. *Para revisar* lista o que está sem categoria ou sem valor.
+
+**Projeção**: receitas, despesas e saldo de janeiro a dezembro, em três cenários. Toque num mês para ver de onde vem cada número.
+
+### Primeiros passos
+
+1. **Rendas.** Cadastre cada salário no grupo *Receitas*, como renda fixa. Ele é previsão até você marcar que recebeu. Veio diferente? Abra a renda no mês e preencha *Valor pago*. Mudou de vez? Altere o valor e marque *Usar também nos próximos meses*.
+2. **Renda variável.** Cadastre como *Variável* e diga quanto é certa: *confirmada* entra em todos os cenários, *planejada* no base e no otimista, *incerta* só no otimista. Quando receber, marque a mesma ficha: não cadastre outra.
+3. **Categorias.** Em *Análise → Para revisar*, confirme as sugestões ou escolha outra. A categoria pode valer só no mês, dali em diante ou em todos os meses. O valor nunca muda.
+4. **Orçamentos.** Em *Análise → Orçamentos*. Com *Usar na projeção*, o app soma só o que ainda falta gastar, já descontando o que foi lançado, inclusive dentro de outra conta.
+5. **Viagens.** *⋯ → Eventos e viagens*. Ligue os gastos ao evento; cada um conta uma vez só no total.
+6. **Reserva.** Em *Projeção → Reserva*. Só *Guardei dinheiro* muda o valor guardado; saldo positivo na projeção é estimativa.
+7. **Fechar o mês.** Depois de conferir, abra o mês na Projeção e toque em *Fechar mês*. Com três meses fechados, o app sugere valores de orçamento.
+
+*Parcial* quer dizer que falta alguma informação naquele mês. O saldo da projeção não é saldo de banco.
 
 ## Celular
 
 Abra **https://devgabrielsl.github.io/contas-do-mes/** e instale:
 
-- **Android (Chrome):** menu ⋮ → *Instalar app* (ou *Adicionar à tela inicial*).
-- **iPhone (Safari):** botão Compartilhar → *Adicionar à Tela de Início*.
+- **Android (Chrome):** menu ⋮ → *Instalar app*.
+- **iPhone (Safari):** Compartilhar → *Adicionar à Tela de Início*.
 
-## Sincronização PC ↔ celular
+## Sincronização
 
-Os dados ficam num arquivo `contas.json` dentro de um repositório **privado** do GitHub (ex.: `contas-dados`).
-Em cada aparelho, abra *Sincronização*, cole um token *fine-grained* com acesso só a esse repositório
-(**Contents: Read and write**) e conecte. Conecte o PC primeiro.
+Os dados ficam em `contas-v2.json`, num repositório **privado** do GitHub. Em cada aparelho, abra *Sincronização* e cole um token *fine-grained* com acesso só a esse repositório (**Contents: Read and write**).
 
-O app envia cada mudança sozinho e busca as do outro aparelho ao abrir e a cada minuto.
-Se os dois mudarem a mesma conta, vale a mudança mais recente.
+Mudanças em coisas diferentes feitas ao mesmo tempo ficam todas; na mesma informação, vale a mais recente. "Sincronizado" só aparece depois de o GitHub confirmar.
 
-Sem sincronização, dá para usar *Exportar backup* / *Importar backup*.
-
-## Windows
+## Desenvolvimento
 
 ```
-npm install
-npm start        # abre o app
-npm run dist     # gera o instalador em dist/
+npm test                               # testes, sem instalar nada
+npm run conferir -- copia/contas.json  # ensaio da migração, só leitura
+npm install && npm start               # app de Windows
+npm run dist                           # instalador em dist/
 ```
 
-O site do celular é a pasta `docs/` (GitHub Pages). O app de Windows usa a mesma pasta.
+O site é a pasta `docs/`: **tudo que está nela é público**. Nunca coloque dados reais no repositório. Decisões técnicas e roteiro de publicação: [DECISOES.md](DECISOES.md).

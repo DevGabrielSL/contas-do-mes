@@ -3,22 +3,22 @@
 (function (root) {
   const C = root.ContasCore ?? require('./finance-core.js');
   const T = [
-    ['moradia', 'Moradia', '#60a5fa', ['Aluguel', 'Condomínio', 'Manutenção']],
-    ['servicos', 'Serviços essenciais', '#38bdf8', ['Água', 'Energia', 'Gás', 'Internet', 'Telefone']],
-    ['alimentacao', 'Alimentação', '#fb923c', ['Supermercado', 'Refeições fora', 'Delivery e lanches', 'Outras']],
-    ['transporte', 'Transporte', '#a78bfa', ['Combustível', 'Financiamento do veículo', 'Manutenção', 'Estacionamento', 'Transporte público e aplicativo']],
-    ['dividas', 'Dívidas e compromissos', '#f87171', ['Empréstimos', 'Acordos', 'Juros e tarifas']],
-    ['saude', 'Saúde e esporte', '#34d399', ['Academia', 'Consultas', 'Medicamentos', 'Outros']],
-    ['lazer', 'Lazer', '#f472b6', ['Eventos', 'Passeios', 'Entretenimento']],
-    ['viagem', 'Viagem', '#22d3ee', ['Passagens', 'Hospedagem', 'Ingressos']],
-    ['assinaturas', 'Assinaturas', '#e879f9', ['Streaming', 'Software', 'Serviços digitais']],
-    ['educacao', 'Educação', '#818cf8', ['Faculdade', 'Cursos', 'Materiais', 'Certificações']],
-    ['casa', 'Casa e compras', '#4ade80', ['Eletrodomésticos', 'Utensílios', 'Limpeza', 'Outros']],
-    ['pet', 'Pet', '#fbbf24', ['Ração', 'Veterinário', 'Outros']],
-    ['pessoal', 'Compras pessoais e presentes', '#fda4af', ['Vestuário', 'Presentes', 'Demais']],
-    ['tributos', 'Tributos e taxas', '#94a3b8', ['DAS', 'Outras taxas']],
-    ['outros', 'Outros', '#a8a29e', []],
-    [C.NONE, 'Não classificado', '#8a92a3', []],
+    ['moradia', 'Moradia', ['Aluguel', 'Condomínio', 'Manutenção']],
+    ['servicos', 'Serviços essenciais', ['Água', 'Energia', 'Gás', 'Internet', 'Telefone']],
+    ['alimentacao', 'Alimentação', ['Supermercado', 'Refeições fora', 'Delivery e lanches', 'Outras']],
+    ['transporte', 'Transporte', ['Combustível', 'Financiamento do veículo', 'Manutenção', 'Estacionamento', 'Transporte público e aplicativo']],
+    ['dividas', 'Dívidas e compromissos', ['Empréstimos', 'Acordos', 'Juros e tarifas']],
+    ['saude', 'Saúde e esporte', ['Academia', 'Consultas', 'Medicamentos', 'Outros']],
+    ['lazer', 'Lazer', ['Eventos', 'Passeios', 'Entretenimento']],
+    ['viagem', 'Viagem', ['Passagens', 'Hospedagem', 'Ingressos']],
+    ['assinaturas', 'Assinaturas', ['Streaming', 'Software', 'Serviços digitais']],
+    ['educacao', 'Educação', ['Faculdade', 'Cursos', 'Materiais', 'Certificações']],
+    ['casa', 'Casa e compras', ['Eletrodomésticos', 'Utensílios', 'Limpeza', 'Outros']],
+    ['pet', 'Pet', ['Ração', 'Veterinário', 'Outros']],
+    ['pessoal', 'Compras pessoais e presentes', ['Vestuário', 'Presentes', 'Demais']],
+    ['tributos', 'Tributos e taxas', ['DAS', 'Outras taxas']],
+    ['outros', 'Outros', []],
+    [C.NONE, 'Não classificado', []],
   ];
   const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const slug = (s) => plain(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
@@ -26,8 +26,8 @@
   // IDs estáveis: iguais em qualquer aparelho, para a sincronização não duplicar
   function defaults() {
     const out = [];
-    T.forEach(([id, name, color, subs], i) => {
-      out.push({ id, name, color, parentId: null, order: i * 100 });
+    T.forEach(([id, name, subs], i) => {
+      out.push({ id, name, parentId: null, order: i * 100 });
       subs.forEach((s, j) => out.push({ id: `${id}.${slug(s)}`, name: s, parentId: id, order: i * 100 + j + 1 }));
     });
     return out;
@@ -46,7 +46,6 @@
     const p = c?.parentId && m.get(c.parentId);
     return p ? `${p.name} › ${c.name}` : c?.name ?? 'Não classificado';
   }
-  const color = (data, id) => byId(data).get(rootOf(data, id))?.color ?? '#8a92a3';
   // categoria contém a outra? (ela mesma ou a mãe dela; null = todas)
   const contains = (data, outer, id) => outer == null || outer === id || rootOf(data, id) === outer;
 
@@ -113,7 +112,7 @@
     }
   }
 
-  const api = { defaults, byId, rootOf, label, color, contains, suggest, tree, classify, slug, plain };
+  const api = { defaults, byId, rootOf, label, contains, suggest, tree, classify, slug, plain };
   root.ContasCategories = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,6 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
+    "conferir": "node scripts/conferir-migracao.js",
     "dist": "electron-builder --win nsis"
   },
   "build": {

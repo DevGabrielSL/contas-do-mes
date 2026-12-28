@@ -139,9 +139,13 @@
       const d = new Date(iso);
       return Number.isNaN(+d) ? undefined : new Date(+d - 3 * 3600e3).toISOString().slice(0, 10);
     };
+    // só os campos que a v1 conhecia levam a data da v1: assim, juntar um backup
+    // antigo depois nunca apaga categorias e outras informações novas
+    const stamps = (u, keys) => Object.fromEntries([['_', 0], ...(u ? keys.map((k) => [k, u]) : [])]);
+    const X = ['name', 'start', 'end', 'amounts', 'deleted'];
     const d = empty();
     d.bills = v1.bills.map((b, i) => {
-      const t = { _: b.updatedAt || 0 };
+      const t = stamps(b.updatedAt, [...X, 'group', 'due', 'inst', ...(b.order == null ? [] : ['order'])]);
       const n = { ...rest(b, known), id: b.id, name: String(b.name ?? b.id), group: b.cat, start: b.start, end: b.end ?? null, order: b.order ?? i, amounts: amounts(b.amounts), t };
       if (b.due != null) n.due = b.due;
       if (b.inst) n.inst = { ...b.inst };
@@ -149,7 +153,7 @@
       if (b.cat === C.INCOME) n.nature = b.start === b.end ? 'variavel' : 'fixa';
       if (n.nature === 'variavel') n.certainty = 'planejada';
       if (b.items) {
-        n.items = b.items.map((it, j) => ({ ...rest(it, known), id: it.id, name: String(it.name ?? ''), start: it.start, end: it.end ?? null, order: j, amounts: amounts(it.amounts), ...(it.deleted ? { deleted: true } : {}), t: { ...t } }))
+        n.items = b.items.map((it, j) => ({ ...rest(it, known), id: it.id, name: String(it.name ?? ''), start: it.start, end: it.end ?? null, order: j, amounts: amounts(it.amounts), ...(it.deleted ? { deleted: true } : {}), t: stamps(b.updatedAt, X) }))
           .sort((a, c) => (a.id < c.id ? -1 : 1));
       }
       return n;
@@ -162,7 +166,7 @@
         if (e.paidValue != null) n.paidCents = C.toCents(e.paidValue);
         const at = e.paidAt && civil(e.paidAt);
         if (at) n.paidAt = at;
-        n.t = { _: e.updatedAt || 0 };
+        n.t = stamps(e.updatedAt, ['paid', 'paidAt', 'paidCents', 'cents', 'note']);
         d.months[mk][id] = n;
       }
     }

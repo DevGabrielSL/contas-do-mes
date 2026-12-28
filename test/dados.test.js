@@ -42,6 +42,13 @@ test('migração preserva tudo, confere mês a mês e é determinística', () =>
   eq(d.bills.filter(C.isIncome).length, 1);
 });
 
+test('juntar um backup da v1 mais novo não apaga a classificação feita na v2', () => {
+  const d = edit(S.migrate(v1()).data, (x) => { x.bills.find((b) => b.id === 'luz').cats = [{ from: '2030-01', catId: 'servicos.energia' }]; }, 50);
+  const later = v1(); Object.assign(later.bills[0], { name: 'Luz nova', updatedAt: 99 });
+  const luz = both(d, S.read(later).data).bills.find((b) => b.id === 'luz');
+  assert.deepEqual([luz.name, luz.cats?.[0].catId], ['Luz nova', 'servicos.energia']);
+});
+
 test('conferência acusa diferença quando existe', () => {
   const d = S.migrate(v1()).data;
   d.bills.find((b) => b.id === 'luz').amounts[0].cents++;

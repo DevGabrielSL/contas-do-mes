@@ -110,7 +110,7 @@
         return {
           ...base, kind, id: kind === 'item' ? `${b.id}/${x.id}` : b.id, itemId: kind === 'item' ? x.id : null,
           name: x.name, parentName: kind === 'item' ? b.name : null,
-          catId: cat, store: x.store ?? null, person: x.person ?? b.person ?? null,
+          catId: cat, store: x.store ?? null, person: x.person ?? b.person ?? null, flex: x.flex ?? b.flex ?? null,
           eventId: x.eventId ?? b.eventId ?? null, date: x.date ?? (kind === 'item' ? null : e.paidAt ?? null),
           nature: b.inst ? 'parcela' : x.start === x.end || (kind === 'item' && b.start === b.end) ? 'avulsa' : 'recorrente',
           planned, actual, origin, cents: paid ? actual : planned,
