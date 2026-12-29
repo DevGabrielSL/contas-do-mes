@@ -15,9 +15,9 @@
     ['educacao', 'Educação', ['Faculdade', 'Cursos', 'Materiais', 'Certificações']],
     ['casa', 'Casa e compras', ['Eletrodomésticos', 'Utensílios', 'Limpeza', 'Outros']],
     ['pet', 'Pet', ['Ração', 'Veterinário', 'Outros']],
-    ['pessoal', 'Compras pessoais e presentes', ['Vestuário', 'Presentes', 'Demais']],
+    ['pessoal', 'Compras pessoais e presentes', ['Vestuário', 'Presentes', 'Demais', 'Higiene e cuidados pessoais']],
     ['tributos', 'Tributos e taxas', ['DAS', 'Outras taxas']],
-    ['outros', 'Outros', []],
+    ['outros', 'Outros', ['Imprevistos']],
     [C.NONE, 'Não classificado', []],
   ];
   const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -49,7 +49,12 @@
   // categoria contém a outra? (ela mesma ou a mãe dela; null = todas)
   const contains = (data, outer, id) => outer == null || outer === id || rootOf(data, id) === outer;
 
+  // o que costuma vir junto na compra do mês; um orçamento pode cobrir tudo com um limite só
+  const HOUSEHOLD = ['alimentacao', 'casa.limpeza', 'pessoal.higiene-e-cuidados-pessoais'];
+
   const RULES = [
+    [/desodorante|shampoo|sabonete|creme dental|pasta de dente|papel higienico|absorvente|cuidados pessoais/, 'pessoal.higiene-e-cuidados-pessoais'],
+    [/detergente|amaciante|desinfetante|sabao|produtos? de limpeza/, 'casa.limpeza'], [/imprevisto/, 'outros.imprevistos'],
     [/atacad|supermerc|mercad|hortifruti|assai|carrefour|sacolao|acougue/, 'alimentacao.supermercado'],
     [/ifood|delivery|lanche|pizza|hamburg/, 'alimentacao.delivery-e-lanches'],
     [/restaurante|almoco|jantar|padaria|churrascaria/, 'alimentacao.refeicoes-fora'],
@@ -124,7 +129,7 @@
   const MONTH_ONLY = { 'alimentacao.supermercado': 'Compra de mercado', 'transporte.combustivel': 'Abastecimento' };
   const monthOnly = (catId) => MONTH_ONLY[catId] ?? null;
 
-  const api = { monthOnly, defaults, byId, rootOf, label, contains, suggest, tree, classify, slug, plain };
+  const api = { HOUSEHOLD, monthOnly, defaults, byId, rootOf, label, contains, suggest, tree, classify, slug, plain };
   root.ContasCategories = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

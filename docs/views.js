@@ -173,7 +173,7 @@ function pendingSection(pend, unknown) {
 }
 
 // ---------- orçamentos ----------
-const budgetScope = (b) => [b.catId ? K.label(data, b.catId) : 'Todos os gastos', b.eventId ? eventName(b.eventId) : null].filter(Boolean).join(' · ');
+const budgetScope = (b) => [P.scopeOf(b).map((c) => (c ? K.label(data, c) : 'Todos os gastos')).join(', '), b.eventId ? eventName(b.eventId) : null].filter(Boolean).join(' · ');
 function budgetSection() {
   const list = P.activeBudgets(data, cur);
   const now = monthKey(new Date());
@@ -192,6 +192,7 @@ function budgetSection() {
         h('span', { class: 'gbar-top' }, h('span', { class: 'gname' }, b.name), h('b', {}, `${brl.format(st.used)} de ${brl.format(st.limit)}`)),
         h('span', { class: 'gtrack' }, h('span', { class: 'gfill', style: `width:${Math.min(100, st.pct * 100)}%` })),
         h('small', {}, `${state[1]} · ${brl.format(st.paid)} pago, ${brl.format(st.open)} a pagar${st.unknown ? ` · ${plural(st.unknown, 'gasto sem valor', 'gastos sem valor')}` : ''}`),
+        b.catIds?.length > 1 && st.used ? h('small', {}, C.groupLines(st.lines, (l) => l.catId).filter((g) => g.cents).map((g) => `${K.label(data, g.key).split(' › ').at(-1)} ${brl.format(g.cents)}`).join(' · ')) : null,
         pace && h('small', {}, pace));
     }) : h('p', { class: 'hint' }, 'Defina quanto pretende gastar por mês, por exemplo com alimentação. O orçamento também completa a projeção dos próximos meses.'));
 }
@@ -203,6 +204,7 @@ function openBudget(b = null, preset = {}) {
     intro: b ? budgetScope(b) : sug ? `Mediana de alimentação em ${sug.months.length} meses fechados: ${brl.format(sug.cents)}.` : 'Com três meses fechados, o app passa a sugerir um valor pelo seu histórico.',
     fields: [
       { key: 'cat', label: 'Categoria', type: 'cat', value: b ? b.catId ?? '' : preset.catId ?? 'alimentacao', blank: 'Todos os gastos' },
+      { key: 'shared', label: 'Incluir limpeza, higiene e cuidados pessoais no mesmo limite', type: 'check', value: b?.catIds?.length > 1, when: (v) => v.cat === 'alimentacao', hint: 'Cada gasto continua na categoria dele; só o limite é um só.' },
       { key: 'event', label: 'Quais gastos', type: 'select', options: [['', 'Do mês normal (fora de eventos)'], ...C.alive(data.events).map((e) => [e.id, `Só de ${e.name}`])], value: b?.eventId ?? preset.eventId ?? '' },
       { key: 'limit', label: 'Limite por mês (R$)', type: 'money', value: limit, required: true },
       ...(b ? [{ key: 'when', label: 'Este valor vale', type: 'select', options: [['frente', 'Deste mês em diante'], ['mes', `Só em ${monthLabel(cur).toLowerCase()}`]], value: b.months?.[cur] != null ? 'mes' : 'frente' }] : []),
@@ -219,8 +221,10 @@ function openBudget(b = null, preset = {}) {
       if (v.to && (!C.isMonth(v.to) || v.to < (b?.from ?? cur))) return 'O último mês vem antes do início.';
       const n = b ? clone(b) : { id: uid(), from: cur, limits: [] };
       n.catId = v.cat || null;
+      const shared = n.catId === 'alimentacao' && v.shared;
+      if (shared) n.catIds = b?.catIds?.length > 1 ? b.catIds : [...K.HOUSEHOLD]; else delete n.catIds;
       n.eventId = v.event || null;
-      n.name = [n.catId ? K.label(data, n.catId).split(' › ').at(-1) : 'Gastos', n.eventId && eventName(n.eventId)].filter(Boolean).join(' · ');
+      n.name = [shared ? 'Mercado e consumo doméstico' : n.catId ? K.label(data, n.catId).split(' › ').at(-1) : 'Gastos', n.eventId && eventName(n.eventId)].filter(Boolean).join(' · ');
       n.project = v.project;
       n.expectedCents = v.expected ?? null;
       n.to = v.to || null;
@@ -232,7 +236,7 @@ function openBudget(b = null, preset = {}) {
       }
       const clash = P.budgetConflict(data, n);
       if (clash) return `“${clash.name}” já cobre esses gastos na projeção. Desmarque “Usar na projeção” em um dos dois para não contar em dobro.`;
-      act(`${n.name}: ${brl.format(v.limit)} por mês`, () => { if (b) Object.assign(b, n); else data.budgets.push(n); });
+      act(`${n.name}: ${brl.format(v.limit)} por mês`, () => { if (b) { Object.assign(b, n); if (!n.catIds) delete b.catIds; } else data.budgets.push(n); });
     },
   });
 }
@@ -337,8 +341,8 @@ function simSection(y, hyps) {
     const ref = project({ hypotheses: false });
     const d = y.totals.balance - ref.totals.balance;
     body.push(h('h3', { class: 'sec-title' }, 'Simulações guardadas'), hyps.map((x) => h('div', { class: 'line' },
-      h('label', { class: 'check-line' }, h('input', { type: 'checkbox', checked: !x.off, onchange: () => act('Simulação alterada', () => { if (x.off) delete x.off; else x.off = true; }) }),
-        h('span', {}, x.name, h('small', {}, `${monthShort(x.from)} ${x.from.slice(0, 4)}${x.to === x.from ? '' : x.to ? ` a ${monthShort(x.to)} ${x.to.slice(0, 4)}` : ' em diante'}${x.scenario ? ` · só no ${P.SCENARIOS[x.scenario].name.toLowerCase()}` : ''}`))), link('Editar', () => openHyp(x)))),
+      h('label', { class: 'check-line' }, h('input', { type: 'checkbox', checked: P.hypOn(x), onchange: () => act('Simulação alterada', () => { const k = x.goal ? 'skip' : 'off'; if (x[k]) delete x[k]; else x[k] = true; }) }),
+        h('span', {}, x.name, h('small', {}, `${monthShort(x.from)} ${x.from.slice(0, 4)}${x.to === x.from ? '' : x.to ? ` a ${monthShort(x.to)} ${x.to.slice(0, 4)}` : ' em diante'}${x.goal ? ' · meta, só no otimizado' : x.scenario ? ` · só no ${P.SCENARIOS[x.scenario]?.name.toLowerCase() ?? x.scenario}` : ''}`))), link('Editar', () => openHyp(x)))),
     h('p', { class: 'foot' }, `Com elas, o saldo do ano muda ${brl.format(d)} (despesas ${brl.format(y.totals.expense - ref.totals.expense)}, receitas ${brl.format(y.totals.income - ref.totals.income)}). Suas contas reais não mudam.`));
   }
   const el = section('Simular', link('Nova', () => openHyp()), body);
@@ -353,22 +357,28 @@ function openHyp(x = null) {
   formDlg({
     title: x ? 'Editar simulação' : 'Nova simulação', intro: 'Só muda a projeção. Nenhuma conta real é alterada.',
     fields: [
-      { key: 'type', label: 'O que simular', type: 'select', value: x?.type ?? 'despesa', options: [['despesa', 'Um gasto a mais'], ['receita', 'Uma receita a mais'], ...(budgets.length ? [['orcamento', 'Outro valor para um orçamento']] : []), ...(bills.length ? [['termino', 'Encerrar uma conta']] : [])] },
+      { key: 'type', label: 'O que simular', type: 'select', value: x?.type ?? 'despesa', options: [['despesa', 'Um gasto a mais'], ['receita', 'Uma receita a mais'], ...(budgets.length ? [['orcamento', 'Outro valor para um orçamento']] : []), ...(bills.length ? [['valor', 'Uma conta mais barata'], ['termino', 'Encerrar uma conta']] : [])] },
       { key: 'name', label: 'Descrição', value: x?.name, required: true, when: is('despesa', 'receita'), placeholder: 'ex.: Passeios da viagem' },
       { key: 'budget', label: 'Orçamento', type: 'select', options: budgets.map((b) => [b.id, b.name]), value: x?.budgetId ?? budgets[0]?.id, when: is('orcamento') },
-      { key: 'bill', label: 'Conta', type: 'select', options: bills.map((b) => [b.id, b.name]), value: x?.billId ?? bills[0]?.id, when: is('termino'), hint: 'Confirme antes se ela pode mesmo ser encerrada.' },
-      { key: 'cents', label: 'Valor por mês (R$)', type: 'money', value: x?.cents, required: true, when: is('despesa', 'receita', 'orcamento') },
+      { key: 'bill', label: 'Conta', type: 'select', options: bills.map((b) => [b.id, b.name]), value: x?.billId ?? bills[0]?.id, when: is('termino', 'valor'), hint: 'Confirme antes se ela pode mesmo mudar.' },
+      { key: 'cents', label: 'Valor por mês (R$)', type: 'money', value: x?.cents, required: true, when: is('despesa', 'receita', 'orcamento', 'valor') },
       { key: 'from', label: 'De', type: 'month', value: x?.from ?? first, required: true, half: true },
       { key: 'to', label: 'Até (vazio = sem fim)', type: 'month', value: x ? x.to ?? '' : first, half: true },
       { key: 'event', label: 'Evento', type: 'select', options: eventOptions(x?.eventId), value: x?.eventId ?? '', when: is('despesa'), hint: 'Este gasto soma por cima dos orçamentos. Se um orçamento já inclui, não simule de novo.' },
-      { key: 'scenario', label: 'Cenário', type: 'select', options: [['', 'Todos'], ...Object.entries(P.SCENARIOS).map(([k, s]) => [k, `Só no ${s.name.toLowerCase()}`])], value: x?.scenario ?? '' },
+      { key: 'scenario', label: 'Cenário', type: 'select', options: [['', 'Todos'], ...Object.entries(P.SCENARIOS).map(([k, s]) => [k, k === 'otimizado' ? 'Meta de economia (só no otimizado)' : `Só no ${s.name.toLowerCase()}`])], value: x?.goal ? 'otimizado' : x?.scenario ?? '' },
     ],
     remove: x && (() => act('Simulação removida', () => { x.deleted = true; })),
     save: (v) => {
       if (!C.isMonth(v.from) || (v.to && (!C.isMonth(v.to) || v.to < v.from))) return 'Confira o período.';
-      const n = { type: v.type, from: v.from, to: v.to || null, cents: v.cents ?? null, scenario: v.scenario || null, eventId: v.event || null, budgetId: v.budget || null, billId: v.bill || null };
-      n.name = v.type === 'orcamento' ? `${data.budgets.find((b) => b.id === v.budget).name} a ${brl.format(v.cents)}` : v.type === 'termino' ? `Encerrar ${billById(v.bill).name}` : v.name;
-      act(`${n.name}: simulação guardada`, () => { if (x) Object.assign(x, n); else data.hypotheses.push({ id: uid(), ...n }); });
+      const n = { type: v.type, from: v.from, to: v.to || null, cents: v.cents ?? null, scenario: v.scenario === 'otimizado' ? null : v.scenario || null, eventId: v.event || null, budgetId: v.budget || null, billId: v.bill || null };
+      n.name = v.type === 'orcamento' ? `${data.budgets.find((b) => b.id === v.budget).name} a ${brl.format(v.cents)}` : v.type === 'termino' ? `Encerrar ${billById(v.bill).name}` : v.type === 'valor' ? `${billById(v.bill).name} a ${brl.format(v.cents)}` : v.name;
+      const goal = v.scenario === 'otimizado';
+      if (goal) Object.assign(n, { goal: true, off: true });
+      act(`${n.name}: simulação guardada`, () => {
+        if (!x) return data.hypotheses.push({ id: uid(), ...n });
+        if (!!x.goal !== goal) { delete x.goal; delete x.off; delete x.skip; }
+        Object.assign(x, n);
+      });
     },
   });
 }
@@ -414,9 +424,18 @@ function reserveSection(y) {
     h('div', { class: 'gbar-top' }, h('span', { class: 'gname' }, 'Guardado de verdade'), h('b', {}, `${brl.format(r.current)} de ${brl.format(r.goal.targetCents)}`)),
     h('div', { class: 'gtrack' }, h('div', { class: 'gfill', style: `width:${Math.min(100, Math.max(0, 100 * r.current / (r.goal.targetCents || 1)))}%` })),
     h('p', { class: 'hint' }, state),
+    r.goal.stretchCents > r.goal.targetCents ? h('p', { class: 'hint' }, `Meta desafiadora: ${brl.format(r.goal.stretchCents)}. ${stretchText(r, y)}`) : null,
     end && r.left ? h('p', { class: 'hint' }, `Pela projeção, daria para chegar a ${brl.format(end.acc)} em ${monthLabel(end.mk).toLowerCase()}.${short.length ? ` O saldo não cobre o aporte em ${short.map((p) => monthShort(p.mk)).join(', ')}.` : ''} Isso é estimativa: só um aporte registrado muda o valor guardado.`) : null,
     h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => openTransfer('aporte') }, 'Guardei dinheiro'), h('button', { class: 'btn ghost', onclick: () => openTransfer('retirada') }, 'Retirei')),
     C.alive(data.transfers).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5).map((t) => h('div', { class: 'line' }, h('div', {}, h('span', {}, t.type === 'aporte' ? 'Aporte' : 'Retirada'), h('small', {}, civil(t.date).toLocaleDateString('pt-BR'))), h('b', {}, `${t.type === 'retirada' ? '−' : ''}${brl.format(t.cents)}`), link('Remover', () => act('Movimento removido', () => { t.deleted = true; })))));
+}
+// guardando tudo o que sobra acima da folga, daria para chegar à meta desafiadora?
+function stretchText(r, y) {
+  const months = P.reservePath(data, projYear, y).filter((p) => p.acc != null);
+  if (!months.length) return '';
+  const max = r.current + C.sum(months, (p) => p.capacity);
+  return max >= r.goal.stretchCents ? 'Guardando tudo o que sobra acima da folga, ela cabe neste cenário.'
+    : `Guardando tudo o que sobra acima da folga, este cenário chega a ${brl.format(max)}: faltariam ${brl.format(r.goal.stretchCents - max)}.`;
 }
 function openGoal() {
   const g = C.alive(data.goals).find((x) => x.id === 'reserva');
@@ -428,12 +447,13 @@ function openGoal() {
       { key: 'from', label: 'Começar em', type: 'month', value: g?.from ?? monthKey(new Date()), required: true, half: true },
       { key: 'deadline', label: 'Até', type: 'month', value: g?.deadline ?? `${projYear ?? yearShown()}-12`, half: true },
       { key: 'planned', label: 'Aporte por mês, se quiser fixar (R$)', type: 'money', value: g?.plannedCents, hint: 'Em branco, usa a média necessária.' },
+      { key: 'stretch', label: 'Meta desafiadora (R$, opcional)', type: 'money', value: g?.stretchCents, hint: 'Só para comparar; não muda o aporte planejado.' },
       { key: 'margin', label: 'Folga a manter no mês (R$)', type: 'money', value: g?.marginCents ?? 0, hint: 'A projeção só guarda o que sobrar acima disso.' },
     ],
     save: (v) => {
       if (!v.target) return 'A meta precisa ser maior que zero.';
       if (v.deadline && v.deadline < v.from) return 'O prazo vem antes do início.';
-      const n = { targetCents: v.target, startCents: v.start ?? 0, startDate: g?.startDate ?? C.dateKey(new Date()), from: v.from, deadline: v.deadline || null, plannedCents: v.planned, marginCents: v.margin ?? 0 };
+      const n = { targetCents: v.target, startCents: v.start ?? 0, startDate: g?.startDate ?? C.dateKey(new Date()), from: v.from, deadline: v.deadline || null, plannedCents: v.planned, marginCents: v.margin ?? 0, stretchCents: v.stretch ?? null };
       act('Meta de reserva salva', () => {
         const x = data.goals.find((i) => i.id === 'reserva');
         if (x) { Object.assign(x, n); delete x.deleted; } else data.goals.push({ id: 'reserva', ...n });

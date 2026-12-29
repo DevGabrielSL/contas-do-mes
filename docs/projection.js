@@ -5,7 +5,8 @@
   const K = root.ContasCategories ?? require('./categories.js');
 
   const SCENARIOS = {
-    conservador: { name: 'Conservador', accept: ['confirmada'], hint: 'Renda fixa e só o que é certo entrar.' },
+    conservador: { name: 'Conservador', accept: ['confirmada'], hint: 'Renda fixa, só o que é certo entrar, e as contas pelo valor de hoje.' },
+    otimizado: { name: 'Otimizado', accept: ['confirmada'], goals: true, hint: 'Conservador com as metas de economia atingidas. Elas ainda não são realidade.' },
     base: { name: 'Base', accept: ['confirmada', 'planejada'], hint: 'Conservador + receitas variáveis planejadas.' },
     otimista: { name: 'Otimista', accept: ['confirmada', 'planejada', 'incerta'], hint: 'Base + receitas ainda incertas.' },
   };
@@ -16,11 +17,12 @@
   const activeBudgets = (data, mk) => C.alive(data.budgets).filter((b) => covers(b, mk) && budgetLimit(b, mk) != null);
   // Sem evento = gastos do mês normal; com evento = só os gastos daquele evento.
   // Assim a mesma compra nunca está em dois orçamentos disjuntos.
-  const inScope = (data, b, line) => (b.eventId ?? null) === (line.eventId ?? null) && K.contains(data, b.catId ?? null, line.catId);
+  // Um orçamento pode cobrir várias categorias com um limite só (catIds); sem isso, vale catId.
+  const scopeOf = (b) => (b.catIds?.length ? b.catIds : [b.catId ?? null]);
+  const inScope = (data, b, line) => (b.eventId ?? null) === (line.eventId ?? null) && scopeOf(b).some((c) => K.contains(data, c, line.catId));
   function overlaps(data, a, b) {
     if ((a.eventId ?? null) !== (b.eventId ?? null)) return false;
-    const [x, y] = [a.catId ?? null, b.catId ?? null];
-    return K.contains(data, x, y) || K.contains(data, y, x) || x == null || y == null;
+    return scopeOf(a).some((x) => scopeOf(b).some((y) => K.contains(data, x, y) || K.contains(data, y, x) || x == null || y == null));
   }
   // orçamentos que entram na projeção não podem cobrir o mesmo gasto
   function budgetConflict(data, budget) {
@@ -39,8 +41,12 @@
   }
 
   // ---------- hipóteses (simulações; nunca alteram os lançamentos) ----------
+  // Meta de economia (goal) só vale no cenário Otimizado. Ela é gravada com "off" para que
+  // versões antigas do app, que não a conhecem, a ignorem; aqui, quem a desliga é "skip".
+  const hypOn = (h) => (h.goal ? !h.skip : !h.off);
   const hypsFor = (data, mk, scenario, on) => (on
-    ? C.alive(data.hypotheses).filter((h) => !h.off && covers(h, mk) && (!h.scenario || h.scenario === scenario)) : []);
+    ? C.alive(data.hypotheses).filter((h) => hypOn(h) && covers(h, mk)
+      && (h.goal ? !!SCENARIOS[scenario].goals : !h.scenario || h.scenario === scenario)) : []);
 
   function projectMonth(data, mk, { scenario = 'base', asOf = new Date(), hypotheses = true } = {}) {
     const now = C.monthKey(asOf);
@@ -48,7 +54,13 @@
     const phase = mk < now || closed ? 'passado' : mk === now ? 'atual' : 'futuro';
     const hyps = phase === 'passado' ? [] : hypsFor(data, mk, scenario, hypotheses);
     const ended = new Set(hyps.filter((h) => h.type === 'termino').map((h) => h.billId));
-    const lines = C.monthLines(data, mk).filter((l) => l.paid || !ended.has(l.billId));
+    // "valor": a conta ficaria mais barata. Não mexe no que já foi pago nem no valor lançado para o mês.
+    const cheaper = new Map(hyps.filter((h) => h.type === 'valor').map((h) => [h.billId, h.cents]));
+    const lines = C.monthLines(data, mk).filter((l) => l.paid || !ended.has(l.billId)).map((l) => {
+      const to = cheaper.get(l.billId);
+      if (to == null || l.paid || l.kind !== 'conta' || l.cents == null || l.cents <= to || 'cents' in C.occ(data, mk, l.billId)) return l;
+      return { ...l, cents: to, planned: to, simulated: true };
+    });
     const paid = C.sum(lines.filter((l) => l.paid), (l) => l.cents);
     const open = C.sum(lines.filter((l) => !l.paid), (l) => l.cents);
     const issues = [];
@@ -190,7 +202,7 @@
     });
   }
 
-  const api = { SCENARIOS, covers, budgetLimit, activeBudgets, inScope, overlaps, budgetConflict, budgetStatus, projectMonth, projectYear, eventsIn, endings, suggestAmount, reserve, reservePath };
+  const api = { SCENARIOS, covers, budgetLimit, activeBudgets, scopeOf, hypOn, inScope, overlaps, budgetConflict, budgetStatus, projectMonth, projectYear, eventsIn, endings, suggestAmount, reserve, reservePath };
   root.ContasProjection = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

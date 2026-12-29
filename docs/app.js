@@ -1290,7 +1290,7 @@ function csvProjection(year) {
   }
   rows.push([], ['Premissas']);
   for (const b of C.alive(data.budgets).filter((x) => x.project)) rows.push(['Orçamento', b.name, num(b.expectedCents ?? C.valueAt(b.limits, `${year}-12`)?.cents ?? null)]);
-  for (const x of C.alive(data.hypotheses).filter((x2) => !x2.off)) rows.push(['Simulação', x.name, num(x.cents), x.from, x.to ?? 'sem fim', x.scenario ? P.SCENARIOS[x.scenario].name : 'todos os cenários']);
+  for (const x of C.alive(data.hypotheses).filter(P.hypOn)) rows.push(['Simulação', x.name, num(x.cents), x.from, x.to ?? 'sem fim', x.goal ? 'Otimizado (meta)' : x.scenario ? P.SCENARIOS[x.scenario]?.name ?? x.scenario : 'todos os cenários']);
   return '\ufeff' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
 }
 $('csvAnalytic').addEventListener('click', () => {

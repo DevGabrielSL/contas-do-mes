@@ -114,6 +114,31 @@ test('mercado e combustível valem só no mês; as reservas dos dois não se mis
   eq(proj(d, '2030-03').expense, 140000);
 });
 
+test('um limite para várias categorias: soma uma vez, sem misturar com o resto', () => {
+  const HIG = 'pessoal.higiene-e-cuidados-pessoais';
+  const b = budget('o', FOOD, 100000, { catIds: K.HOUSEHOLD });
+  const d = data({ bills: [income('s', 500000), bill('m', 60000, { cats: cat(MARKET) }), bill('h', 20000, { cats: cat(HIG) }), bill('l', 10000, { cats: cat('casa.limpeza') }), bill('perfume', 8000, { cats: cat('pessoal.demais') })], budgets: [b] });
+  const p = proj(d);
+  assert.deepEqual([p.expense, p.complements[0].represented, p.complement], [108000, 90000, 10000]);
+  eq(!!P.budgetConflict(d, budget('x', HIG, 100)), true);
+  eq(P.budgetConflict(d, budget('x', 'transporte.combustivel', 100)), null);
+});
+
+test('meta de economia só vale no otimizado e não toca em conta paga nem em valor do mês', () => {
+  const goal = { goal: true, off: true, from: '2030-02', to: null };
+  const d = data({ bills: [income('s', 500000), bill('net', 12900), bill('gp', 1500)], hypotheses: [{ id: 'a', type: 'valor', billId: 'net', cents: 10900, ...goal }, { id: 'b', type: 'termino', billId: 'gp', ...goal }] });
+  const at = (scenario, mk = '2030-02') => P.projectMonth(d, mk, { scenario, asOf: new Date(2030, 0, 10) }).expense;
+  assert.deepEqual(['conservador', 'base', 'otimista', 'otimizado'].map((s) => at(s)), [14400, 14400, 14400, 10900]);
+  eq(at('otimizado', '2030-01'), 14400);
+  d.months['2030-02'] = { net: { cents: 13500 } };
+  eq(at('otimizado'), 13500);
+  d.months['2030-02'] = { net: { paid: true } };
+  eq(at('otimizado'), 12900);
+  d.months = {};
+  d.hypotheses[0].skip = true;
+  eq(at('otimizado'), 12900);
+});
+
 test('orçamentos sobrepostos na projeção são recusados e nunca somam duas vezes', () => {
   const d = data({ budgets: [budget('mae', FOOD, 100000)] });
   const filho = budget('sub', MARKET, 80000);
